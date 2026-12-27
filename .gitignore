@@ -1,0 +1,11 @@
+.gradle/
+.kotlin/
+build/
+*.hprof
+*.zip
+*.jks
+*.keystore
+local.properties
+.idea/
+outputs/
+work/

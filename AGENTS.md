@@ -1,0 +1,118 @@
+# Working on Pana
+
+Pana is a Spanish voice assistant for Android 12 and later, including GrapheneOS.
+Keep code, identifiers, comments and engineering guidance in English. Use Spanish for
+the UI, spoken feedback, command examples, Spanish test inputs and README.
+
+## Stack and entry points
+
+- Single Android application module, Kotlin, Jetpack Compose, Material 3,
+  coroutines and JUnit 4. Use JDK 17 for the project build.
+- Check `gradle/libs.versions.toml` for tool and library versions. Android Gradle
+  Plugin supplies Kotlin. Keep the Compose compiler plugin aligned with it.
+- `app/build.gradle.kts` defines SDK levels (31 minimum, 36 target and compile),
+  ARM64 and x86_64 support, and Vosk asset preparation. The namespace is
+  `es.pana` and the installed application ID is `es.pana.local`.
+- `app/src/main/AndroidManifest.xml` declares the launcher and ASSIST activity,
+  system-bound voice interaction service and session service, private microphone
+  foreground service, permissions and package visibility.
+  No Google Play Services dependency is required.
+
+## Current architecture
+
+Production Kotlin lives in `app/src/main/kotlin/es/pana/`. The layers below are
+logical boundaries within a single package.
+
+- **Presentation** — `PanaScreen.kt` renders Compose controls and session status.
+  `Main.kt` owns the activity lifecycle, runtime permissions, favorite preferences,
+  contact selection, confirmations and external intents. Typed commands go
+  through `Command.parse` and `Main.execute`.
+- **Domain** — `Command.kt` parses Spanish. `ExecutionPolicy.kt` checks permissions for commands. `VoiceSession.kt` defines
+  `VoiceSession`, which interprets final transcripts and deadlines. Alarm values
+  are minutes since midnight and timer values are seconds. `Favorite.kt` handles
+  contact validation and matching. Keep the domain independent of Android.
+- **Voice orchestration** — `Listen.kt` owns the foreground notification, wake
+  lock and session loop. `PanaAssistant.kt` implements `VoiceInteractionService`
+  and its sessions so Android can select Pana as the default digital assistant
+  and invoke it, including from the lock screen where supported.
+- **Adapters** — `Capture.kt` manages Android audio routing, AudioRecord and
+  offline Vosk recognition at 16 kHz. Wake mode adds a constrained recognizer unless the user selects single-decoder mode.
+  `Weather.kt` geocodes a place and formats Open-Meteo data in local time at
+  the destination. `ContactResolver.kt` shares agenda lookup between the activity
+  and voice calls. `PhoneCalls.kt` submits ordinary calls to Android Telecom.
+
+## Change guidelines
+
+- Keep parsing, policy and session transitions deterministic. Pass in time and
+  events. Keep Android lifecycle, I/O and resource ownership in adapters.
+  Extract focused collaborators when responsibilities diverge. Introduce
+  interfaces at boundaries that need substitution in tests.
+- Direct listening accepts a command without a greeting. Wake mode accepts
+  a combined phrase or a greeting followed by a 12-second command window.
+  Direct mode ends after one turn. Repeating wake mode shares one deadline across all turns.
+- Check visibility and lock state at dispatch and before external actions.
+  Weather, background scheduling and voice calls have separate consent gates.
+  Lock-screen scheduling and calling each require their own opt-in.
+  A wake phrase does not authenticate a speaker. Preserve contact confirmation.
+- Keep audio local and avoid logging transcripts or contact details. Weather
+  sends the place and coordinates to Open-Meteo. Use offline Spanish voices.
+  Ensure stop, timeout and failure paths release audio, Bluetooth routing,
+  recognizers, model, speech engine and wake lock. Ignore stale callbacks.
+
+## Verification
+
+Run from the repository root. See README.md for Distrobox setup and device checks.
+
+- `bash pana.sh test` runs JVM tests in `app/src/test/kotlin/es/pana/`.
+  `RegressionTest` invokes `Check.kt`. `WeatherTest.kt` uses simulated responses.
+  `bash test.sh` runs only the pure Kotlin checks with a local Kotlin compiler.
+  Update its source list if extracting dependencies from those files.
+- `bash pana.sh check` runs tests, debug assembly and Android lint. Keep generated
+  outputs and downloaded models out of source changes.
+- For voice changes, verify both listening modes on a device, including lock,
+  background, cancellation, Bluetooth loss and missing speech data. Check
+  alarms in the target clock app. JVM tests cannot verify audio or intent handling.
+
+## Time parsing
+
+`SpanishTimeParser.kt` handles normalized alarm expressions. Resolve a non-null `Command.alternative` with the user before sending an alarm. `Voice.kt` exposes immutable session snapshots through StateFlow. For isolated device testing, build debug with `-PpanaTestInstall` to append `.validation` to the application ID.
+
+## Voice runtime
+
+ListeningOptions persists explicit user choices. Listen takes one snapshot per
+service start. Sessions tracks the resumed activity, assistant binding and exclusive
+audio lease shared by Listen and LocalRecognition. Voice is presentation state.
+The assistant disables assist context and screenshots. Direct assistant invocation
+uses the same Listen pipeline and lease as manual and headset starts; LocalRecognition
+only returns transcripts. Assistant selection is separate from call authorization:
+`CALL_PHONE` is granted from visible settings, and Telecom does not require the dialer role.
+ClockRequest owns a single callback window. Task finish alone never confirms a request. A cancellable session serializes turns on a single audio dispatcher.
+Capture owns one Vosk model per session and releases the microphone before
+dispatch. SpanishSpeech uses Android TTS on the main dispatcher with bounded
+initialization and playback. Keep settings diagnostics idle during capture.
+
+## Background execution
+
+- CommandDispatcher coordinates the effects of each turn. ExecutionPolicy routes
+  commands to weather, foreground execution, Clock, voice call confirmation, user
+  review or rejection. ExternalActions builds system intents.
+  Review holds one short-lived request in memory. An immutable notification
+  intent carries a random identifier. Never trust launcher command extras.
+  Wait for permission, lookup, dialogs and speech before capturing another turn.
+- Keep `ACCEPT_NEW_INTERNAL_ALERTS` enabled; 2E is accepted and retiring the
+  internal provider is a separate transition.
+  This switch must never gate existing alerts. BackgroundClock and ClockReceiver handle exact alarms, elapsed timers,
+  notification channels, cancellation and boot recovery. ClockDeadline is pure
+  Kotlin. Only opaque IDs and deadlines belong in device-protected storage.
+  A fallback to the external clock must still require user interaction.
+- ListeningTest, PolicyTest and ClockDeadlineTest cover time budgets, routes,
+  daylight saving transitions and timer recovery. Check real sound, Doze,
+  permission loss and reboot separately on a test device.
+- `VoiceCallCoordinator` requires a single resolved telephone destination and a
+  fresh, exact final answer within the shared session budget. Use the existing
+  audio lease and model, start the confirmation mic after Spanish TTS ends,
+  and recheck authorization, route and destination before releasing audio and
+  submitting once. End listening after submission; never retry or open the
+  dialer automatically after a possible submission. Keep contact details out of
+  notification text, and keep typed, foreground and chat commands on their
+  existing interactive paths.

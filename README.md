@@ -1,0 +1,190 @@
+# Pana · Android 0.4.0
+
+Asistente de voz en español para Android 12 o superior (ARM64 y x86_64). Vosk reconoce el habla en el dispositivo. La previsión del tiempo se obtiene de Open-Meteo. Pana funciona sin Google Play Services. Comprueba los avisos en el teléfono antes de confiar en ellos.
+
+## Manual de usuario
+
+Puedes escribir órdenes y escuchar desde la aplicación sin cambiar el asistente de Android. Si quieres invocar Pana desde el sistema o iniciar la escucha al conectar los auriculares con el móvil bloqueado, configúralo como asistente predeterminado. Pana se integra con Android mediante `VoiceInteractionService`. La migración hasta 2E está aceptada en los entornos documentados; las nuevas llamadas de 2F están pendientes de validación.
+
+### 1. Instalar Pana
+
+1. Consigue un APK de confianza. Si tienes el código fuente, sigue [Compilar y probar con Distrobox](#compilar-y-probar-con-distrobox). Para probar una compilación del proyecto en GitHub, abre **Actions → Pana Android**, elige una ejecución correcta de la revisión que quieres probar y descarga el artefacto **pana-debug** si está disponible. Descomprime el ZIP y localiza `app-debug.apk`.
+2. **Si ya tienes Pana**, ten en cuenta que el APK de Actions usa el mismo identificador que la aplicación habitual (`es.pana.local`) y su firma puede cambiar. Para probar sin sustituirla, compila [Pana (pruebas)](#instalación-aislada-de-pruebas). Si Android rechaza una actualización, conserva la instalación y sus avisos pendientes hasta disponer de una firma compatible.
+3. Copia el APK al teléfono y ábrelo desde **Archivos** en el perfil donde vayas a usar Pana. Si Android lo pide, permite temporalmente a esa aplicación [instalar aplicaciones de otras fuentes](https://support.google.com/android/answer/9457058?hl=es). Pulsa **Instalar** y retira después esa autorización. No necesitas depuración USB para este método.
+
+### 2. Activar el asistente de Android
+
+1. Abre **Pana** o **Pana (pruebas)**, según la copia que hayas instalado. Pulsa **Esperar «Hola Pana»** y concede **Micrófono** y **Notificaciones** cuando se soliciten. Espera a que aparezca la notificación de escucha y pulsa **Detener sesión**. Si falta, revisa las notificaciones de Pana y el canal **Sesión de voz** en Android.
+2. En Pana entra en **Ajustes → Elegir asistente de Android**. En la pantalla de Android, toca la opción de asistente digital. Recuerda qué asistente tenías, elige la misma copia de Pana y confirma. Si el selector no aparece, busca «asistente digital» en los ajustes de Android y revisa las aplicaciones predeterminadas de ese perfil.
+3. Vuelve a **Ajustes** de Pana y comprueba que aparece **Pana es tu asistente**. Elegirlo no inicia una escucha continua. Pana desactiva el envío del contexto de pantalla y las capturas a su sesión.
+4. Si el dispositivo admite un gesto de asistente, invócalo, espera la señal y di una orden **sin saludo** durante los 12 segundos siguientes. La compatibilidad del gesto y del botón físico de los auriculares depende del dispositivo. También puedes pulsar **Escuchar una orden** en Pana para probar el micrófono directamente.
+
+### 3. Usar Reloj con el móvil en el bolsillo
+
+En **Ajustes → Alarmas y temporizadores**, elige **Enviar por voz a Reloj (experimental)**. Necesitas una aplicación Reloj compatible. Si falta el asistente, el micrófono, las notificaciones o una aplicación compatible, revisa las indicaciones en ese apartado con la escucha detenida. Para esta modalidad no hace falta conceder a Pana acceso a alarmas exactas. Solo puedes elegir una opción para el segundo plano. **Revisar cada orden** es la opción inicial. Al actualizar, Pana conserva el reloj y el permiso de bloqueo si había un único reloj seleccionado. Si los ajustes anteriores se contradicen, pide revisión y desactiva el permiso de bloqueo.
+
+- **Si prefieres revisar cada orden con el móvil bloqueado**, deja desactivada la opción **Permitir también con la pantalla bloqueada**. En la prueba con Shokz se oyó la señal de revisión. Comprueba la notificación aunque no oigas nada. **Tocar el texto de la notificación confirma el envío a Reloj** si la hora es inequívoca. Para cancelar, pulsa solo **Detener** o deja pasar los 60 segundos sin tocar la notificación.
+- **Si quieres programar sin tocar el móvil**, activa también **Permitir también con la pantalla bloqueada**. Cualquier voz que llegue al micrófono durante la escucha podría crear avisos. Al cambiar de reloj se borra este permiso. Una hora ambigua, como «a las siete», requiere elegir la hora en pantalla.
+
+### 4. Probar con los Shokz u otros auriculares
+
+1. Empareja los auriculares, habilita **Llamadas** en sus ajustes Bluetooth y desconéctalos. En Pana activa **Activar «Hola Pana» al conectar auriculares de llamadas** y concede **Dispositivos cercanos**. Esta opción inicia una espera sin límite y puede activarse con otros manos libres, incluido el del coche.
+2. Para probar el envío con bloqueo, comprueba los dos interruptores del paso 3. Bloquea el teléfono, apaga la pantalla y conecta los auriculares. Espera unos segundos. Di «Hola Pana», espera la doble señal y di «Temporizador de un minuto». **Esta prueba crea un aviso real.**
+3. Si no usas respuestas habladas, **tres tonos** indican que Reloj confirmó la solicitud y **dos tonos** que solo se conoce el envío. Si tienes dudas, revisa Reloj antes de repetir la orden para evitar duplicados.
+4. Desconecta los auriculares. La sesión automática debe terminar y el temporizador debe seguir en Reloj. Comprueba que suena y detenlo. También puedes parar la escucha con **Detener** en la notificación.
+
+Este recorrido funcionó en GrapheneOS (API 37) con Shokz OpenFit 2+ y Reloj del sistema. En la prueba inicial se asignó el rol mediante ADB. También se verificó la selección manual desde los ajustes de Android en una prueba posterior. El botón físico de los auriculares sigue pendiente. Si la escucha no empieza, consulta [Inicio con auriculares Bluetooth](#inicio-con-auriculares-bluetooth).
+
+### 5. Desactivar la integración
+
+Detén la sesión, desactiva el inicio con auriculares y las llamadas por voz, y elige **Revisar cada orden**. En **Elegir asistente de Android** vuelve al asistente anterior o elige **Ninguno**. Si hace falta, cambia la aplicación predeterminada desde los ajustes del sistema. Revisa los avisos pendientes en el reloj que los creó. Detener la escucha no los cancela.
+
+## Escucha en segundo plano
+
+1. En **Ajustes** elige 2, 15 o 60 minutos o **Sin límite**. Activa **Volver a esperar** para encadenar órdenes. Las opciones se guardan para la próxima sesión. Para oír la previsión en segundo plano autoriza su lectura. Usa **Comprobar voz local** y **Probar voz**. Si el motor no ofrece español, abre los ajustes de voz de Android y selecciona otro que incluya español sin conexión. Si faltan los datos de voz, descárgalos desde el motor. Comprueba el volumen multimedia.
+2. Vuelve al inicio y pulsa **Esperar «Hola Pana»**. Concede micrófono y notificaciones. Espera la señal breve y el estado **Esperando «Hola Pana»** antes de cambiar de app o bloquear. Si no ves la notificación, comprueba el canal **Sesión de voz** en Android.
+3. Di «Hola Pana» y haz una pausa. Tras la doble señal tienes 12 segundos para decir «qué tiempo hace en París» y dejar un silencio. También puedes probar todo seguido. El volumen, la vibración y la ruta de audio pueden afectar a las señales.
+4. Toca la notificación para volver a Pana o ejecutar la acción indicada si hay una orden pendiente o **Detener** para cerrar la sesión. Con repetición se vuelve a esperar el saludo después de cada respuesta. El límite es compartido entre turnos. Sin repetición termina tras una orden. No se reinicia al arrancar el móvil. Para una orden directa usa **Escuchar una orden** sin saludo.
+
+Con la pantalla desbloqueada, Pana muestra avisos breves tras las órdenes de voz. La notificación de sesión sigue disponible para detener la escucha o abrir la aplicación indicada.
+
+Si Pana reconoce el saludo pero no entiende la orden, emite un tono de error. También lo oirás si se agotan los 12 segundos para hablar. El ruido sin saludo no recibe respuesta. Activa **Leer respuestas, errores y confirmaciones por voz** para escuchar «No he entendido la orden» y distinguir cuándo debes tocar la notificación, cuándo Pana ha programado el aviso y cuándo solo ha enviado una solicitud a Reloj. Si falla la voz local, los avisos ordinarios usan tonos y las llamadas por voz se cancelan. La autorización del tiempo en segundo plano sigue siendo independiente.
+
+Por defecto se contrastan dictado y detector de saludo. Si activas **Usar un solo reconocedor durante la espera**, solo funciona el dictado local y necesita reconocer «Hola Pana» completo. Esto reduce el trabajo por bloque de audio pero puede cambiar los aciertos. Se reutiliza el modelo entre turnos y se libera el micrófono durante consultas, reproducción y confirmaciones. No identifica al hablante y puede confundir expresiones parecidas. La espera mantiene la CPU y el micrófono activos.
+
+### Inicio con auriculares Bluetooth
+
+Activa **Activar «Hola Pana» al conectar auriculares de llamadas** y concede los permisos de micrófono, dispositivos cercanos y notificaciones. Conecta los auriculares después. La opción responde a la conexión del perfil de llamadas Bluetooth clásico (HFP). Encender el Bluetooth, conectar solo audio multimedia o usar exclusivamente LE Audio no activa esta función.
+
+- Con Pana visible y el móvil desbloqueado, se inicia la espera. Como asistente activo, Pana también intenta iniciar la escucha en segundo plano o con bloqueo. Si no está activo como asistente o el inicio se rechaza, toca la notificación **Auriculares conectados**. Android puede pedir desbloquear. Mantén habilitado también el canal **Sesión de voz**.
+- Esta sesión exige micrófono Bluetooth y repite la espera sin límite. No modifica la duración ni la repetición elegidas para el inicio manual. Al desconectar los auriculares o desactivar la opción se detiene la sesión automática. Si la detienes manualmente, espera a la siguiente conexión para volver a iniciarla.
+- Prueba con un solo dispositivo de llamadas. También puede activarse al conectar un manos libres del coche. Cualquier voz que llegue al micrófono puede dar órdenes. Android elige la salida de audio.
+
+## Qué ocurre con otra aplicación abierta o la pantalla bloqueada
+
+- **Tiempo** requiere su propia autorización. La consulta puede salir por el altavoz. Una voz marcada como local por el motor puede necesitar una descarga previa.
+- **Abrir aplicaciones, revisar chats o preparar el marcador** requiere desbloquear y tocar la notificación de sesión en 60 segundos. Para WhatsApp y Telegram se confirma el chat en Pana. Cuando se abre el marcador, revisa el número y pulsa **Llamar**. Desbloquear por sí solo no ejecuta nada. Las llamadas telefónicas con confirmación por voz tienen su propia opción.
+- **Alarmas y temporizadores** usan la app Reloj por defecto. Con Pana visible se envía la orden directamente. En segundo plano, si no has activado ningún modo manos libres, desbloquea y toca la notificación en 60 segundos. Pana pide a Reloj que programe sin mostrar otra pantalla, pero depende de la app instalada. El aviso de envío no garantiza que Reloj haya aceptado la orden. Para el envío manos libres a Reloj sigue el paso 3 del manual. Si prefieres que Pana gestione los avisos, elige **Usar el reloj de Pana**, concede acceso a alarmas exactas y habilita las notificaciones con sonido. Para usarlos con bloqueo marca **Permitir también con la pantalla bloqueada**. Si aparece **Permitir alarmas exactas**, toca el botón y concede el acceso en Android. Al volver comprueba que aparece **Reloj de Pana disponible**. Si faltan permisos, la hora es ambigua o la programación falla, toca la notificación para continuar con Reloj. No se crea una alarma automáticamente al abrir la app.
+- **Avisos pendientes de Pana**. Puedes tener hasta ocho. Cambiar de opción no traslada ni cancela los avisos existentes. Aunque elijas otro reloj, conserva los permisos de Pana hasta que sus avisos suenen o los canceles. Cancela desde Ajustes o la notificación. Al vencer se solicita sonido durante un máximo de un minuto. Pulsa **Detener** para silenciarlo. Comprueba volumen de alarmas, canales de notificación, No molestar y restricciones de batería. Android puede demorar temporizadores en reposo. Revocar alarmas exactas puede anular los avisos. Revisa los pendientes al restablecer el permiso.
+- Las alarmas conservan el instante programado si cambias de zona horaria. Los temporizadores usan tiempo transcurrido. Al reiniciar, Pana recupera los pendientes usando el reloj del sistema y descarta avisos que vencieron hace más de cinco minutos. Solo guarda identificadores y plazos en el almacenamiento protegido del dispositivo disponible antes de desbloquear. Detener la escucha no cancela los avisos.
+
+### Llamadas telefónicas con confirmación por voz
+
+1. En **Ajustes → Llamadas telefónicas**, activa **Permitir llamadas con confirmación por voz en segundo plano** y concede el permiso para llamar. Si también quieres llamar con el móvil bloqueado o la pantalla apagada, activa **Permitir llamadas también con el móvil bloqueado**. Ambas opciones están desactivadas inicialmente y se aplican al iniciar una nueva sesión.
+2. Configura un alias con teléfono o concede acceso a **Agenda**. Con la escucha iniciada y Pana en segundo plano, di «Hola Pana, llama a Ana»; si invocaste el asistente para una sola orden, omite «Hola Pana».
+3. Espera a que termine «¿Llamo a Ana?». Di «sí, llama» o «cancela», sin repetir el saludo. Tienes hasta ocho segundos, limitados por el tiempo restante de la sesión. La pregunta usa una voz local aunque la lectura de respuestas esté desactivada. El silencio o una frase no reconocida cancelan la llamada.
+
+Si hay varios destinos o falta un permiso, se usa la revisión manual. Con Pana visible y el móvil desbloqueado sigue abriéndose el marcador. WhatsApp y Telegram conservan su propio flujo de confirmación. Android gestiona la llamada y puede mostrar un selector de SIM. Al enviar la solicitud, Pana termina la sesión incluso si estaba en repetición; no vuelve a escuchar al colgar. La solicitud no garantiza que la llamada se conecte.
+
+## Pruebas por orden
+
+Para alarmas puedes decir «despiértame a las seis de la tarde», «pon una alarma para las dieciocho treinta», «a las siete menos cuarto de la mañana» o «despiértame a medianoche». Con horas ambiguas Pana ofrece las dos posibilidades en pantalla. El formato escrito 06:00 es inequívoco.
+
+Prueba primero por texto, luego con el botón y por último con «Hola Pana». Mantén Pana visible y el teléfono desbloqueado salvo para la prueba de segundo plano.
+
+| Orden | Resultado que comprobar |
+| --- | --- |
+| Qué tiempo hace en París | Lugar y previsión. Sin localidad debe pedirla. |
+| Pon un temporizador de diez minutos | Comprueba que Reloj inicia diez minutos o pide confirmación. |
+| Pon una alarma a las siete y media | Elige 07:30 o 19:30 antes de abrir Reloj. Verifica la alarma y cancélala tras la prueba. |
+| Abre música / abre vídeos | Se abre MetroList / NewPipe si está instalada. |
+| Llama a Ana | Concede acceso a contactos. Si hay varios números elige uno. Comprueba el número en el marcador y sal sin llamar. |
+| Llama a Ana por WhatsApp | Confirma el número internacional y comprueba el chat en la app oficial. |
+| Llama a mamá por Telegram | Configura antes el alias y usuario sin @ en Ajustes. Se abre el chat tras confirmar. |
+
+Prueba también «hola», «hola para» y una orden sin saludo durante la espera. No deberían activar el asistente. Con otra app abierta prueba primero la previsión con lectura autorizada y después una sesión nueva con un temporizador. Con **Revisar cada orden** verifica que la orden caduque al ignorar la notificación. Con el reloj propio, prueba un temporizador corto y cancélalo.
+
+La agenda se consulta por palabras completas del nombre visible, sin distinguir tildes. El alias local es opcional y tiene prioridad para el canal configurado. Los nombres extranjeros pueden fallar. Si Android envía la acción ASSIST a la pantalla principal en vez de invocar el servicio de asistente, se abre Pana y debes iniciar la escucha manualmente.
+
+Para exigir los Shokz en una sesión manual, habilita el perfil de llamadas y marca **Exigir micrófono Bluetooth** antes de iniciar. La sesión automática ya exige Bluetooth. Usa un solo auricular conectado. Se elige el primer dispositivo SCO o BLE de comunicación. Si se pierde la ruta se interrumpe la escucha. Sin marcar la casilla decide Android. La conexión de voz puede afectar a la música y al multipunto.
+
+## Límites de confianza
+
+- Pana no identifica al hablante ni distingue una grabación. Con las llamadas por voz activadas, cualquier voz que llegue al micrófono podría dar la orden y confirmarla. Pana puede pronunciar el nombre del contacto por el altavoz, también con el móvil bloqueado. La notificación de escucha no muestra el nombre ni el número.
+- El permiso de lectura de contactos se pide desde Ajustes o al llamar sin alias por teléfono o WhatsApp con Pana visible. Pana pide permiso de llamada directa solo al habilitar la función correspondiente. No se pide acceso al registro de llamadas, a ubicación ni a accesibilidad. Pana no guarda una copia de la agenda, grabaciones ni historial de llamadas. El favorito se guarda en preferencias privadas, sin cifrado adicional y sin copia de seguridad habilitada. La espera ilimitada puede consumir bastante batería y Android puede interrumpir el servicio.
+- Di o escribe «tiempo en París» o «¿va a llover en Buenos Aires?». Sin localidad, Pana pide repetir la orden con el lugar y no hace ninguna consulta. No guarda una ubicación predeterminada ni usa GPS. Open-Meteo recibe la IP, el nombre de lugar reconocido tras «en» y, en una segunda consulta, las coordenadas del primer resultado. No recibe el audio. Comprueba el lugar indicado en la respuesta si hay nombres repetidos. Las tres horas siguientes se muestran en hora local del lugar. Revoca Red a Pana para probar sin meteorología. La navegación a otros servicios utiliza apps externas.
+- El modo meteorológico con bloqueo puede revelar la zona configurada en voz alta. La sesión y la última respuesta se conservan en memoria mientras vive el proceso. Los cambios de escucha se aplican a la siguiente sesión. Pana vuelve a comprobar el consentimiento antes del envío por voz a Reloj. El motor de síntesis externo recibe el texto que se lee.
+
+## Compilar y probar con Distrobox
+
+En Linux x86_64 necesitas Bash, Podman sin privilegios, Distrobox y conexión a Internet para las descargas iniciales. En Fedora puedes instalar las herramientas que falten con `sudo dnf install podman distrobox`. Ejecuta el resto como usuario normal desde la raíz de Pana.
+
+```bash
+cd ~/Repos/Pana
+bash pana.sh check
+```
+
+1. El script crea el contenedor dedicado `pana-android` con Debian 12 y OpenJDK 17. Si ya existe, comprueba su etiqueta antes de reutilizarlo. No instala herramientas Android en Fedora.
+2. Dentro del contenedor descarga Gradle 9.1.0 y Android Command-line Tools. Comprueba el SHA-256 de Gradle y el SHA-1 del ZIP de herramientas para detectar errores de descarga.
+3. Revisa las licencias que muestre `sdkmanager`. Si las aceptas, instalará la plataforma Android 36, Build Tools 36.0.0 y Platform Tools con ADB. Si interrumpes la instalación, repite el comando.
+4. `model.sh` descarga el modelo español Vosk 0.42 de Alpha Cephei si falta. Valida el ZIP descargado e imprime su SHA-256. Antes de distribuir el APK, verifica el modelo con una fuente de confianza y conserva su licencia Apache 2.0. Gradle lo empaqueta en el APK y la aplicación lo extrae al primer uso.
+5. Gradle ejecuta `:app:testDebugUnitTest`, `:app:assembleDebug` y `:app:lintDebug`. Con `--continue` intenta terminar las tareas independientes aunque alguna falle. Comprueba el resultado final de Gradle, ya que el APK puede existir aunque falle una prueba.
+
+| Comando | Resultado |
+| --- | --- |
+| `bash pana.sh test` | Pruebas de órdenes, sesiones, permisos, contactos, reloj y previsión con cambios de hora |
+| `bash pana.sh build` | `app/build/outputs/apk/debug/app-debug.apk` |
+| `bash pana.sh lint` | `app/build/reports/lint-results-debug.html` |
+| `bash pana.sh gradle :app:testDebugUnitTest --rerun-tasks` | Fuerza la repetición de las pruebas. Abre `app/build/reports/tests/testDebugUnitTest/index.html` |
+| `bash pana.sh shell` | Terminal del contenedor con el SDK y Gradle configurados |
+
+El código y los resultados se comparten con el anfitrión. Las herramientas, las preferencias de Android y la caché de Gradle persisten en `~/.local/share/pana-android/`. El ZIP de Vosk queda en la raíz del proyecto. Si Gradle busca otro SDK, comprueba si `local.properties` contiene una ruta `sdk.dir` ajena al contenedor. Para parar el entorno usa `distrobox stop pana-android`. Para recrearlo, detenlo, ejecuta `distrobox rm pana-android` y repite `bash pana.sh check`. Esto conserva el directorio compartido y la clave de depuración.
+
+### Instalación aislada de pruebas
+
+Para conservar la instalación habitual, genera **Pana (pruebas)** con su propio identificador y preferencias. Ambas compilaciones escriben en la misma ruta. Guarda una copia separada antes de volver a compilar.
+
+```bash
+bash pana.sh gradle -PpanaTestInstall :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+```
+
+Comprueba que la compilación terminó correctamente y que `app/build/outputs/apk/debug/output-metadata.json` indica `es.pana.local.validation`. Copia el APK de esa carpeta al teléfono y sigue el manual. Solo esta variante incluye el receptor de diagnóstico protegido por el permiso de sistema `DUMP`. Los dos asistentes comparten el selector del sistema y pueden enviar avisos al mismo Reloj.
+
+Si prefieres instalar por ADB, activa la depuración USB y autoriza el ordenador. Con un solo dispositivo conectado, comprueba el perfil antes de instalar. Estos comandos son para una instalación nueva de la variante aislada.
+
+```bash
+bash pana.sh adb devices -l
+bash pana.sh adb shell am get-current-user
+```
+
+Sustituye `NUMERO` por el usuario que acabas de comprobar. La opción `-R` impide sustituir una instalación existente.
+
+```bash
+bash pana.sh adb install --user NUMERO -R app/build/outputs/apk/debug/app-debug.apk
+```
+
+Si aparece `unauthorized`, revisa el aviso del teléfono. Desactiva la depuración al terminar. Ejecuta `bash pana.sh check` para recuperar el APK habitual en el ordenador sin instalarlo.
+
+## Desarrollo e integración continua
+
+La aplicación usa Kotlin, Jetpack Compose y Material 3. Android Gradle Plugin 9.0.1 integra Kotlin 2.2.10. Mantén alineada la versión del plugin de Compose en `gradle/libs.versions.toml`. El módulo `app/build.gradle.kts` define las arquitecturas, el SDK y la preparación del modelo.
+
+- `Main.kt` gestiona permisos, preferencias y acciones externas. `PanaScreen.kt` contiene la interfaz.
+- `Listen.kt` controla el servicio, la notificación y el ciclo de escucha. `SpanishSpeech.kt` comprueba y reproduce voces locales. `Capture.kt` procesa audio PCM mono de 16 bits a 16 kHz en bloques de 1.600 muestras.
+- `PanaAssistant.kt` integra `VoiceInteractionService` con Android y abre las sesiones de asistente para invocaciones y envíos a Reloj.
+- `Command.kt` interpreta órdenes. `ExecutionPolicy.kt` evalúa el bloqueo. `VoiceSession.kt` controla la activación y `ExternalActions.kt` prepara acciones externas. `ContactResolver.kt` consulta el alias y la agenda; `VoiceCallCoordinator.kt` confirma el destino antes de solicitar la llamada mediante `PhoneCalls.kt`. `Weather.kt` consulta y formatea la previsión.
+
+En GitHub Actions, **Pana Android** ejecuta las pruebas unitarias y genera el artefacto `pana-debug` al recibir cambios en `main` o al lanzarlo manualmente. El flujo no ejecuta Lint ni publica versiones. La firma de depuración puede variar entre ejecuciones.
+
+## Validación física y siguientes pasos
+
+Para medir el rendimiento, usa el mismo teléfono, tipo de compilación, permisos y volumen. Separa la primera extracción del modelo de las aperturas posteriores. Registra el tamaño del APK, el tiempo de arranque con `adb shell am start -W -S -n es.pana.local/es.pana.Main` y la memoria con `adb shell dumpsys meminfo es.pana.local` en reposo y durante la escucha. Repite las mediciones y compara medianas.
+
+Compara con la misma frase, primero sin auriculares y luego con Shokz. Prueba desconectar a mitad, bloquear antes de acabar una frase, sonido multimedia, modo avión y micrófono desactivado. Verifica que desaparezca el indicador de micro al terminar y que vuelva la calidad de música. Comprueba alarmas y temporizadores en la app de destino. Mide aciertos de 20 frases por ruta, falsas activaciones en conversaciones, tiempo hasta respuesta y consumo con igual duración y pantalla apagada. Para valorar uso diario compara reposo, escucha por botón y sesiones repetidas. No extrapoles dos minutos a un día entero.
+
+Para Obtainium incrementa versionCode, genera un APK release firmado con la misma clave privada en cada versión (Android Studio → Generate Signed Bundle / APK), conserva la clave fuera del repo y adjunta el APK a una GitHub Release con tag. Configura Obtainium con la URL del repositorio. Usa un repositorio público solo tras revisar datos locales y licencias. El artefacto de Actions es para pruebas.
+
+## Referencias
+
+- https://developer.android.com/develop/background-work/services/alarms
+- https://developer.android.com/guide/components/activities/secure-bal
+
+- https://developer.android.com/kotlin/first
+- https://developer.android.com/develop/ui/compose/first
+- https://developer.android.com/build/releases/agp-9-0-0-release-notes
+- https://github.com/DicioTeam/dicio-android
+- https://alphacephei.com/vosk/models y https://github.com/alphacep/vosk-android-demo
+- https://developer.android.com/develop/background-work/services/fgs/service-types
+- https://developer.android.com/develop/connectivity/bluetooth/ble-audio/overview
+- https://developer.android.com/guide/components/intents-common
+- https://open-meteo.com/en/docs · https://creativecommons.org/licenses/by/4.0/

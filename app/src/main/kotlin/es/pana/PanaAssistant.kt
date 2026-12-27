@@ -1,0 +1,187 @@
+package es.pana
+
+import android.Manifest
+import android.app.Activity
+import android.app.NotificationManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.os.SystemClock
+import android.service.voice.VoiceInteractionService
+import android.service.voice.VoiceInteractionSession
+import android.service.voice.VoiceInteractionSessionService
+import android.view.WindowManager
+import android.widget.TextView
+
+internal fun Context.assistantActive() = VoiceInteractionService.isActiveService(
+    this, ComponentName(this, PanaAssistant::class.java)
+)
+
+// Keep the system binding lightweight. Only the current audio owner loads Vosk.
+class PanaAssistant : VoiceInteractionService() {
+    internal class Request(
+        val command: Command,
+        val consent: ClockConsent,
+        val target: ComponentName,
+        val label: String?,
+    ) {
+        val exchange = ClockRequest(target.packageName, SystemClock::elapsedRealtime)
+    }
+
+    internal var pending: Request? = null
+        private set
+
+    override fun onReady() {
+        super.onReady()
+        setDisabledShowContext(VoiceInteractionSession.SHOW_WITH_ASSIST or VoiceInteractionSession.SHOW_WITH_SCREENSHOT)
+        Sessions.assistant = this
+    }
+
+    override fun onLaunchVoiceAssistFromKeyguard() {
+        startActivity(Intent(this, LockedAssist::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    internal fun listenOnce() {
+        if (!assistantActive() || Sessions.audio.owner != null || pending != null) return
+        val notices = getSystemService(NotificationManager::class.java)
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
+            notices?.areNotificationsEnabled() != true ||
+            notices.getNotificationChannel("mic")?.importance == NotificationManager.IMPORTANCE_NONE
+        ) {
+            Voice.output = "Abre Pana y concede micrófono y notificaciones."
+            return
+        }
+        try {
+            startForegroundService(Intent(this, Listen::class.java).setAction(DIRECT))
+        } catch (_: RuntimeException) {
+            Voice.output = "Abre Pana para iniciar la escucha."
+        }
+    }
+
+    internal fun readyForClock() = Sessions.assistant === this && pending == null && assistantActive()
+
+    internal suspend fun send(
+        command: Command,
+        consent: ClockConsent,
+        target: ComponentName,
+        label: String? = null,
+    ): ClockReply {
+        if (!readyForClock()) return ClockReply.UNAVAILABLE
+        val request = Request(command, consent, target, label)
+        pending = request
+        try {
+            return request.exchange.run { token ->
+                showSession(Bundle().apply { putString(TOKEN, token) }, 0)
+            }
+        } finally {
+            if (pending === request) pending = null
+        }
+    }
+
+    private fun disconnect() {
+        pending?.exchange?.end()
+        if (Sessions.assistant === this) {
+            Sessions.assistant = null
+            if (Sessions.audio.owner?.assistant == true) stopService(Intent(this, Listen::class.java))
+        }
+    }
+
+    override fun onDestroy() {
+        disconnect()
+        super.onDestroy()
+    }
+
+    override fun onShutdown() {
+        disconnect()
+        super.onShutdown()
+    }
+}
+
+internal const val DIRECT = "es.pana.DIRECT"
+private const val TOKEN = "es.pana.REQUEST"
+
+class LockedAssist : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        setContentView(TextView(this).apply { text = "Pana · Escucha por voz" })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Sessions.assistant?.listenOnce()
+        finish()
+    }
+}
+
+class PanaSessions : VoiceInteractionSessionService() {
+    override fun onNewSession(args: Bundle?): VoiceInteractionSession = PanaSession(this)
+}
+
+internal class PanaSession(context: Context) : VoiceInteractionSession(context) {
+    private var current: ClockRequest? = null
+    private var closed = false
+
+    private fun closeSession() {
+        if (closed) return
+        closed = true
+        current = null
+        runCatching { finish() }
+    }
+
+    override fun onShow(args: Bundle?, showFlags: Int) {
+        super.onShow(args, showFlags)
+        setUiEnabled(false)
+        if (closed || current != null) return
+        val assistant = Sessions.assistant
+        val token = args?.getString(TOKEN)
+        if (token == null) {
+            try {
+                if (args?.containsKey(TOKEN) != true) assistant?.listenOnce()
+            } finally {
+                closeSession()
+            }
+            return
+        }
+        val request = assistant?.pending ?: return closeSession()
+        val exchange = request.exchange
+        if (!exchange.claim(token, ::closeSession)) return closeSession()
+        current = exchange
+        var intent: Intent? = null
+        exchange.launchIfAllowed({
+            intent = context.voiceClockIntent(request.command)
+            request.label?.let { intent?.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, it) }
+            val clock = request.consent.restrictTo(ListeningOptions.load(context).clockConsent)
+            intent?.component == request.target && Sessions.assistant === assistant &&
+                request.command.route(
+                    locked = context.blocked(), visible = Sessions.foreground.current != null, allowWeather = false,
+                    clock = clock, assistantReady = context.assistantActive(), handlerAvailable = true,
+                ) == Route.VOICE_CLOCK
+        }) { startVoiceActivity(checkNotNull(intent)) }
+    }
+
+    override fun onRequestCompleteVoice(request: CompleteVoiceRequest) {
+        val caller = request.callingPackage
+        runCatching { request.sendCompleteResult(null) }
+        current?.reply(caller, true)
+    }
+
+    override fun onRequestAbortVoice(request: AbortVoiceRequest) {
+        val caller = request.callingPackage
+        runCatching { request.sendAbortResult(null) }
+        current?.reply(caller, false)
+    }
+
+    override fun onTaskFinished(intent: Intent, taskId: Int) {
+        current?.taskFinished()
+    }
+
+    override fun onDestroy() {
+        closed = true
+        current?.end()
+        current = null
+        super.onDestroy()
+    }
+}

@@ -1,0 +1,18 @@
+Third-party components distributed with Pana
+
+Apache License 2.0 (see Apache-2.0.txt):
+
+- Vosk Spanish small model 0.42, Copyright 2022-2050 AC Technologies LLC
+  https://alphacephei.com/vosk/models
+  The original model README and copyright notice are included with the model.
+- Vosk Android, Alpha Cephei
+  https://github.com/alphacep/vosk-api
+- Java Native Access (JNA), distributed under its Apache 2.0 license option
+  https://github.com/java-native-access/jna
+- AndroidX and Jetpack Compose, The Android Open Source Project
+  https://developer.android.com/jetpack/androidx
+- Kotlin and kotlinx.coroutines, JetBrains and contributors
+  https://github.com/JetBrains/kotlin
+  https://github.com/Kotlin/kotlinx.coroutines
+
+Additional notices supplied by the libraries may be found under META-INF in the APK.

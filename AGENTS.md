@@ -3,6 +3,7 @@
 Pana is a Spanish voice assistant for Android 12 and later, including GrapheneOS.
 Keep code, identifiers, comments and engineering guidance in English. Use Spanish for
 the UI, spoken feedback, command examples, Spanish test inputs and README.
+Keep internal plans and migration notes under the ignored `work/` directory.
 
 ## Stack and entry points
 

@@ -1,16 +1,17 @@
-# Pana · Android 0.4.0
+# Pana para Android
 
 Asistente de voz en español para Android 12 o superior (ARM64 y x86_64). Vosk reconoce el habla en el dispositivo. La previsión del tiempo se obtiene de Open-Meteo. Pana funciona sin Google Play Services. Comprueba los avisos en el teléfono antes de confiar en ellos.
 
 ## Manual de usuario
 
-Puedes escribir órdenes y escuchar desde la aplicación sin cambiar el asistente de Android. Si quieres invocar Pana desde el sistema o iniciar la escucha al conectar los auriculares con el móvil bloqueado, configúralo como asistente predeterminado. Pana se integra con Android mediante `VoiceInteractionService`. La migración hasta 2E está aceptada en los entornos documentados. En 2F se ha comprobado el inicio de una llamada en segundo plano con «confirmo»; queda pendiente la validación completa.
+Puedes escribir órdenes y escuchar desde la aplicación sin cambiar el asistente de Android. Si quieres invocar Pana desde el sistema o iniciar la escucha al conectar los auriculares con el móvil bloqueado, configúralo como asistente predeterminado. Las llamadas con confirmación por voz en segundo plano son experimentales.
 
 ### 1. Instalar Pana
 
-1. Consigue un APK de confianza. Si tienes el código fuente, sigue [Compilar y probar con Distrobox](#compilar-y-probar-con-distrobox). Para probar una compilación del proyecto en GitHub, abre **Actions → Pana Android**, elige una ejecución correcta de la revisión que quieres probar y descarga el artefacto **pana-debug** si está disponible. Descomprime el ZIP y localiza `app-debug.apk`.
-2. **Si ya tienes Pana**, ten en cuenta que el APK de Actions usa el mismo identificador que la aplicación habitual (`es.pana.local`) y su firma puede cambiar. Para probar sin sustituirla, compila [Pana (pruebas)](#instalación-aislada-de-pruebas). Si Android rechaza una actualización, conserva la instalación y sus avisos pendientes hasta disponer de una firma compatible.
-3. Copia el APK al teléfono y ábrelo desde **Archivos** en el perfil donde vayas a usar Pana. Si Android lo pide, permite temporalmente a esa aplicación [instalar aplicaciones de otras fuentes](https://support.google.com/android/answer/9457058?hl=es). Pulsa **Instalar** y retira después esa autorización. No necesitas depuración USB para este método.
+1. En [Obtainium](https://github.com/ImranR98/Obtainium), pulsa **Añadir aplicación** y pega la URL del repositorio de Pana (la página principal de GitHub). Obtainium detectará el APK firmado de **Releases**. Pulsa **Instalar** y, si Android lo pide, permite a Obtainium instalar aplicaciones de otras fuentes. Usa esa misma entrada para las actualizaciones.
+2. Si prefieres instalar a mano, descarga `Pana-X.Y.Z.apk` desde **Releases** y ábrelo en el teléfono. El archivo `.apk.sha256` permite comprobar la descarga con `sha256sum -c`. No necesitas depuración USB.
+
+**Si ya tienes una compilación de depuración de Pana**, la primera versión firmada usa el mismo identificador (`es.pana.local`) con otra firma. Android no permite actualizarla encima: revisa los avisos pendientes antes de desinstalarla, ya que perderás los datos locales. Puedes instalar [Pana (pruebas)](#instalación-aislada-de-pruebas) junto a la versión de Releases.
 
 ### 2. Activar el asistente de Android
 
@@ -69,9 +70,12 @@ Activa **Activar «Hola Pana» al conectar auriculares de llamadas** y concede l
 
 - Elige **Teléfono** para usar el micrófono del móvil o **Híbrido (experimental)** para usarlo durante la espera y cambiar al micrófono Bluetooth tras un «Hola Pana» separado. Con cualquiera de los dos, Pana no activa el perfil de llamadas durante la espera. Si llevas el móvil guardado, puede costar más detectar el saludo.
 - En modo híbrido, espera la doble señal antes de dictar la orden. Si dices la orden en la misma frase que el saludo, Pana la reconoce con el micrófono del móvil y solo necesita Bluetooth si debe escuchar una confirmación por voz.
+- En una **orden directa** desde la app, el dispositivo o el gesto de los auriculares, **Híbrido** usa el micrófono Bluetooth si hay auriculares de llamadas y el del móvil si no los hay. Si Pana selecciona Bluetooth y la ruta falla o se pierde, la escucha se interrumpe. **Híbrido** y **Auriculares Bluetooth** necesitan el permiso de **Dispositivos cercanos**. El gesto usa el ajuste de inicio manual; la espera automática al conectar los auriculares tiene su propio ajuste.
 - Activa **Pausar la reproducción al activar Pana** para solicitar una pausa temporal al reconocer «Hola Pana» o al iniciar la escucha directa desde la app, el dispositivo o los auriculares. Pana mantiene la pausa hasta terminar de responder, incluso si hay un error, se agota el tiempo o hay que confirmar una llamada. La pausa y la reanudación dependen del reproductor. Si Pana envía la solicitud de llamada, Android gestiona el audio a partir de ese momento.
 
 Para comprobarlo, compara la misma pista con Pana detenido y en espera, primero con **Teléfono** y luego con **Híbrido**. Invoca también al asistente con el botón de los auriculares y comprueba que la pista se pausa antes de dictar y se recupera al terminar. Prueba con el móvil guardado y bloqueado, con una orden válida, otra que falle y una llamada cancelada en la confirmación. Si pruebas una llamada real, comprueba que la música no se oye al marcar y que el reproductor la recupera al colgar. Comprueba también que una pista que ya estaba en pausa no empieza al acabar la orden.
+
+Para comprobar la entrada en **Híbrido**, inicia una orden directa desde cada control con los auriculares de llamadas conectados. Comprueba que el estado indica **Bluetooth · Di tu orden** y que Pana reconoce la voz con el móvil alejado. Repite sin auriculares: el estado debe indicar el micrófono del móvil. Si desconectas los auriculares durante la captura, la orden debe interrumpirse. Oír un tono en los auriculares solo confirma la salida de audio.
 
 ## Qué ocurre con otra aplicación abierta o la pantalla bloqueada
 
@@ -130,7 +134,7 @@ bash pana.sh check
 1. El script crea el contenedor dedicado `pana-android` con Debian 12 y OpenJDK 17. Si ya existe, comprueba su etiqueta antes de reutilizarlo. No instala herramientas Android en Fedora.
 2. Dentro del contenedor descarga Gradle 9.1.0 y Android Command-line Tools. Comprueba el SHA-256 de Gradle y el SHA-1 del ZIP de herramientas para detectar errores de descarga.
 3. Revisa las licencias que muestre `sdkmanager`. Si las aceptas, instalará la plataforma Android 36, Build Tools 36.0.0 y Platform Tools con ADB. Si interrumpes la instalación, repite el comando.
-4. `model.sh` descarga el modelo español Vosk 0.42 de Alpha Cephei si falta. Valida el ZIP descargado e imprime su SHA-256. Antes de distribuir el APK, verifica el modelo con una fuente de confianza y conserva su licencia Apache 2.0. Gradle lo empaqueta en el APK y la aplicación lo extrae al primer uso.
+4. `model.sh` descarga el modelo español Vosk 0.42 de Alpha Cephei si falta y comprueba su SHA-256 contra el valor fijado en el script, también si el ZIP ya estaba en disco. Si falla, aparta el ZIP y repite la descarga. Gradle empaqueta el modelo en el APK y la aplicación lo extrae al primer uso. Consulta los [avisos de terceros](app/src/main/assets/licenses/THIRD_PARTY.txt).
 5. Gradle ejecuta `:app:testDebugUnitTest`, `:app:assembleDebug` y `:app:lintDebug`. Con `--continue` intenta terminar las tareas independientes aunque alguna falle. Comprueba el resultado final de Gradle, ya que el APK puede existir aunque falle una prueba.
 
 | Comando | Resultado |
@@ -177,15 +181,13 @@ La aplicación usa Kotlin, Jetpack Compose y Material 3. Android Gradle Plugin 9
 - `PanaAssistant.kt` integra `VoiceInteractionService` con Android y abre las sesiones de asistente para invocaciones y envíos a Reloj.
 - `Command.kt` interpreta órdenes. `ExecutionPolicy.kt` evalúa el bloqueo. `VoiceSession.kt` controla la activación y `ExternalActions.kt` prepara acciones externas. `ContactResolver.kt` consulta el alias y la agenda; `VoiceCallCoordinator.kt` confirma el destino antes de solicitar la llamada mediante `PhoneCalls.kt`. `Weather.kt` consulta y formatea la previsión.
 
-En GitHub Actions, **Pana Android** ejecuta las pruebas unitarias y genera el artefacto `pana-debug` al recibir cambios en `main` o al lanzarlo manualmente. El flujo no ejecuta Lint ni publica versiones. La firma de depuración puede variar entre ejecuciones.
+En GitHub Actions, **Pana Android** ejecuta pruebas unitarias, Android Lint y genera el artefacto `pana-debug` en cambios y pull requests a `main`, o al lanzarlo manualmente. La firma de depuración puede variar entre ejecuciones. El flujo [Pana Release](.github/workflows/release.yml) genera los APK firmados que se publican en GitHub Releases.
 
 ## Validación física y siguientes pasos
 
 Para medir el rendimiento, usa el mismo teléfono, tipo de compilación, permisos y volumen. Separa la primera extracción del modelo de las aperturas posteriores. Registra el tamaño del APK, el tiempo de arranque con `adb shell am start -W -S -n es.pana.local/es.pana.Main` y la memoria con `adb shell dumpsys meminfo es.pana.local` en reposo y durante la escucha. Repite las mediciones y compara medianas.
 
 Compara con la misma frase, primero sin auriculares y luego con Shokz. Prueba desconectar a mitad, bloquear antes de acabar una frase, sonido multimedia, modo avión y micrófono desactivado. Verifica que desaparezca el indicador de micro al terminar y que vuelva la calidad de música. Comprueba alarmas y temporizadores en la app de destino. Mide aciertos de 20 frases por ruta, falsas activaciones en conversaciones, tiempo hasta respuesta y consumo con igual duración y pantalla apagada. Para valorar uso diario compara reposo, escucha por botón y sesiones repetidas. No extrapoles dos minutos a un día entero.
-
-Para Obtainium incrementa versionCode, genera un APK release firmado con la misma clave privada en cada versión (Android Studio → Generate Signed Bundle / APK), conserva la clave fuera del repo y adjunta el APK a una GitHub Release con tag. Configura Obtainium con la URL del repositorio. Usa un repositorio público solo tras revisar datos locales y licencias. El artefacto de Actions es para pruebas.
 
 ## Referencias
 

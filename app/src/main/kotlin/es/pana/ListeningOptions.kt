@@ -11,6 +11,15 @@ internal enum class ClockProvider(val title: String) {
     INTERNAL("Usar el reloj de Pana"),
 }
 
+internal enum class MicrophonePolicy(val title: String) {
+    PHONE("Teléfono"),
+    BLUETOOTH("Auriculares Bluetooth"),
+    HYBRID("Híbrido (experimental)"),
+}
+
+internal fun storedMicrophone(value: String?, fallback: MicrophonePolicy) =
+    MicrophonePolicy.entries.firstOrNull { it.name == value } ?: fallback
+
 // Keep the existing on-disk keys for rollback. Conflicting flags never authorize a provider.
 internal fun storedProvider(native: Boolean, voice: Boolean, acceptInternal: Boolean = ACCEPT_NEW_INTERNAL_ALERTS) = when {
     native == voice -> ClockProvider.REVIEW
@@ -22,7 +31,7 @@ internal fun storedProvider(native: Boolean, voice: Boolean, acceptInternal: Boo
 internal data class ListeningOptions(
     val minutes: Int = 2,
     val repeat: Boolean = false,
-    val bluetooth: Boolean = false,
+    val microphone: MicrophonePolicy = MicrophonePolicy.PHONE,
     val weather: Boolean = false,
     val feedback: Boolean = false,
     val provider: ClockProvider = ClockProvider.REVIEW,
@@ -31,6 +40,8 @@ internal data class ListeningOptions(
     val autoHeadset: Boolean = false,
     val voiceCalls: Boolean = false,
     val lockedCalls: Boolean = false,
+    val headsetMicrophone: MicrophonePolicy = MicrophonePolicy.BLUETOOTH,
+    val pausePlayback: Boolean = false,
 ) {
     val callConsent get() = CallConsent(voiceCalls, voiceCalls && lockedCalls)
     val clockConsent get() = ClockConsent(provider == ClockProvider.INTERNAL,
@@ -42,10 +53,12 @@ internal data class ListeningOptions(
 
     fun save(context: Context) {
         preferences(context).edit().putInt("minutes", minutes).putBoolean("repeat", repeat)
-            .putBoolean("bt", bluetooth).putBoolean("weather", weather)
+            .putString("microphone", microphone.name)
+            .putBoolean("bt", microphone == MicrophonePolicy.BLUETOOTH).putBoolean("weather", weather)
             .putBoolean("feedback", feedback).putBoolean("nativeClock", clockConsent.native).putBoolean("lockedClock", clockConsent.locked)
             .putBoolean("lowPower", lowPower).putBoolean("voiceClock", clockConsent.voice)
             .putBoolean("autoHeadset", autoHeadset)
+            .putString("headsetMicrophone", headsetMicrophone.name).putBoolean("pausePlayback", pausePlayback)
             .putBoolean("voiceCalls", voiceCalls).putBoolean("lockedCalls", callConsent.locked).apply()
     }
 
@@ -56,12 +69,16 @@ internal data class ListeningOptions(
             val provider = storedProvider(getBoolean("nativeClock", false), getBoolean("voiceClock", false))
             ListeningOptions(
                 getInt("minutes", 2).takeIf { it in listOf(0, 2, 15, 60) } ?: 2,
-                getBoolean("repeat", false), getBoolean("bt", false),
+                getBoolean("repeat", false),
+                storedMicrophone(getString("microphone", null),
+                    if (getBoolean("bt", false)) MicrophonePolicy.BLUETOOTH else MicrophonePolicy.PHONE),
                 getBoolean("weather", false), getBoolean("feedback", false),
                 provider, provider != ClockProvider.REVIEW && getBoolean("lockedClock", false), getBoolean("lowPower", false),
                 getBoolean("autoHeadset", false),
                 voiceCalls = getBoolean("voiceCalls", false),
                 lockedCalls = getBoolean("voiceCalls", false) && getBoolean("lockedCalls", false),
+                headsetMicrophone = storedMicrophone(getString("headsetMicrophone", null), MicrophonePolicy.BLUETOOTH),
+                pausePlayback = getBoolean("pausePlayback", false),
             )
         }
     }

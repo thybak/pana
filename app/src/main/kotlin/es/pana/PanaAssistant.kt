@@ -40,16 +40,14 @@ class PanaAssistant : VoiceInteractionService() {
     }
 
     override fun onLaunchVoiceAssistFromKeyguard() {
+        if (!assistantActive() || Sessions.activationCheck.receive()) return
         startActivity(Intent(this, LockedAssist::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     internal fun listenOnce() {
-        if (!assistantActive() || Sessions.audio.owner != null || pending != null) return
-        val notices = getSystemService(NotificationManager::class.java)
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
-            notices?.areNotificationsEnabled() != true ||
-            notices.getNotificationChannel("mic")?.importance == NotificationManager.IMPORTANCE_NONE
-        ) {
+        if (!assistantActive() || Sessions.activationCheck.receive()) return
+        if (Sessions.audio.owner != null || pending != null) return
+        if (!hasAssistantMicrophone() || !hasVoiceNotifications()) {
             Voice.output = "Abre Pana y concede micrófono y notificaciones."
             return
         }
@@ -84,6 +82,7 @@ class PanaAssistant : VoiceInteractionService() {
         pending?.exchange?.end()
         if (Sessions.assistant === this) {
             Sessions.assistant = null
+            Sessions.activationCheck.clear()
             if (Sessions.audio.owner?.assistant == true) stopService(Intent(this, Listen::class.java))
         }
     }
@@ -102,15 +101,29 @@ class PanaAssistant : VoiceInteractionService() {
 internal const val DIRECT = "es.pana.DIRECT"
 private const val TOKEN = "es.pana.REQUEST"
 
+internal fun Context.hasAssistantMicrophone() =
+    checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+internal fun Context.hasVoiceNotifications(): Boolean {
+    val notices = getSystemService(NotificationManager::class.java)
+    return notices?.areNotificationsEnabled() == true &&
+        notices.getNotificationChannel("mic")?.importance != NotificationManager.IMPORTANCE_NONE
+}
+
 class LockedAssist : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!assistantActive()) {
+            finish()
+            return
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContentView(TextView(this).apply { text = "Pana · Escucha por voz" })
     }
 
     override fun onResume() {
         super.onResume()
+        if (isFinishing) return
         Sessions.assistant?.listenOnce()
         finish()
     }

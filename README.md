@@ -14,10 +14,15 @@ Puedes escribir órdenes y escuchar desde la aplicación sin cambiar el asistent
 
 ### 2. Activar el asistente de Android
 
-1. Abre **Pana** o **Pana (pruebas)**, según la copia que hayas instalado. Pulsa **Esperar «Hola Pana»** y concede **Micrófono** y **Notificaciones** cuando se soliciten. Espera a que aparezca la notificación de escucha y pulsa **Detener sesión**. Si falta, revisa las notificaciones de Pana y el canal **Sesión de voz** en Android.
-2. En Pana entra en **Ajustes → Elegir asistente de Android**. En la pantalla de Android, toca la opción de asistente digital. Recuerda qué asistente tenías, elige la misma copia de Pana y confirma. Si el selector no aparece, busca «asistente digital» en los ajustes de Android y revisa las aplicaciones predeterminadas de ese perfil.
-3. Vuelve a **Ajustes** de Pana y comprueba que aparece **Pana es tu asistente**. Elegirlo no inicia una escucha continua. Pana desactiva el envío del contexto de pantalla y las capturas a su sesión.
-4. Si el dispositivo admite un gesto de asistente, invócalo, espera la señal y di una orden **sin saludo** durante los 12 segundos siguientes. La compatibilidad del gesto y del botón físico de los auriculares depende del dispositivo. También puedes pulsar **Escuchar una orden** en Pana para probar el micrófono directamente.
+1. Abre **Pana** o **Pana (pruebas)**, según la copia que hayas instalado. En **Ajustes → Privacidad y permisos** puedes conceder **Micrófono** y activar las notificaciones de Pana. Si el canal **Sesión de voz** ya existe, comprueba que también esté activado.
+2. En **Ajustes → Activación → Elegir asistente de Android**, recuerda qué asistente tenías, elige la misma copia de Pana y confirma. Si el selector no aparece, busca «asistente digital» en los ajustes de Android y revisa las aplicaciones predeterminadas de ese perfil.
+3. Vuelve a **Activación** y comprueba que aparece **Pana es tu asistente**. Elegirlo no inicia una escucha continua. Pana desactiva el envío del contexto de pantalla y las capturas a su sesión.
+4. Configura uno o ambos controles en **Activación**:
+   - **Botón de encendido:** en Pixel, busca **Sistema → Gestos → Mantener pulsado el botón de encendido** en Android y elige **Asistente digital**, si está disponible. En otros móviles busca «botón lateral» o «botón de encendido». La pulsación corta sigue controlando la pantalla.
+   - **Gesto de auriculares:** asigna la función de asistente de voz en la app o los ajustes del fabricante. En los Shokz OpenFit 2+, actívala en la app Shokz y mantén pulsada la zona táctil. Si Android pregunta qué aplicación usar para la orden de voz, elige Pana. Cada accesorio decide qué gestos ofrece.
+5. Con el móvil desbloqueado y Pana sin escuchar, abre el control que quieres comprobar y pulsa **Probar activación**. Acciona solo ese control. Si llega una solicitud en 15 segundos, Pana lo indica sin abrir el micrófono. Cierra la prueba, vuelve a invocar a Pana, espera la señal y di una orden **sin saludo**. Tienes hasta 12 segundos. Puedes detener la sesión desde la app o la notificación.
+
+La compatibilidad con el móvil bloqueado, con la pantalla apagada y con el micrófono de los auriculares depende del sistema y del accesorio. La prueba comprueba la entrega de una solicitud al asistente; para comprobar el audio, haz otra invocación fuera de la prueba. El gesto de auriculares es independiente de la escucha automática al conectarlos.
 
 ### 3. Usar Reloj con el móvil en el bolsillo
 
@@ -28,12 +33,12 @@ En **Ajustes → Alarmas y temporizadores**, elige **Enviar por voz a Reloj (exp
 
 ### 4. Probar con los Shokz u otros auriculares
 
-1. Empareja los auriculares, habilita **Llamadas** en sus ajustes Bluetooth y desconéctalos. En Pana activa **Activar «Hola Pana» al conectar auriculares de llamadas** y concede **Dispositivos cercanos**. Esta opción inicia una espera sin límite y puede activarse con otros manos libres, incluido el del coche.
+1. Empareja los auriculares, habilita **Llamadas** en sus ajustes Bluetooth y desconéctalos. En **Ajustes → Activación**, activa **Activar «Hola Pana» al conectar auriculares de llamadas** y concede **Dispositivos cercanos**. Esta opción inicia una espera sin límite y puede activarse con otros manos libres, incluido el del coche.
 2. Para probar el envío con bloqueo, comprueba los dos interruptores del paso 3. Bloquea el teléfono, apaga la pantalla y conecta los auriculares. Espera unos segundos. Di «Hola Pana», espera la doble señal y di «Temporizador de un minuto». **Esta prueba crea un aviso real.**
 3. Si no usas respuestas habladas, **tres tonos** indican que Reloj confirmó la solicitud y **dos tonos** que solo se conoce el envío. Si tienes dudas, revisa Reloj antes de repetir la orden para evitar duplicados.
 4. Desconecta los auriculares. La sesión automática debe terminar y el temporizador debe seguir en Reloj. Comprueba que suena y detenlo. También puedes parar la escucha con **Detener** en la notificación.
 
-Este recorrido funcionó en GrapheneOS (API 37) con Shokz OpenFit 2+ y Reloj del sistema. En la prueba inicial se asignó el rol mediante ADB. También se verificó la selección manual desde los ajustes de Android en una prueba posterior. El botón físico de los auriculares sigue pendiente. Si la escucha no empieza, consulta [Inicio con auriculares Bluetooth](#inicio-con-auriculares-bluetooth).
+Este recorrido de conexión funcionó en GrapheneOS (API 37) con Shokz OpenFit 2+ y Reloj del sistema. En la prueba inicial se asignó el rol mediante ADB. También se verificó la selección manual desde los ajustes de Android en una prueba posterior. La validación física del gesto táctil de los Shokz y del botón de encendido sigue pendiente. Si la escucha no empieza al conectar, consulta [Inicio con auriculares Bluetooth](#inicio-con-auriculares-bluetooth).
 
 ### 5. Desactivar la integración
 
@@ -41,24 +46,32 @@ Detén la sesión, desactiva el inicio con auriculares y las llamadas por voz, y
 
 ## Escucha en segundo plano
 
-1. En **Ajustes** elige 2, 15 o 60 minutos o **Sin límite**. Activa **Volver a esperar** para encadenar órdenes. Las opciones se guardan para la próxima sesión. Para oír la previsión en segundo plano autoriza su lectura. Usa **Comprobar voz local** y **Probar voz**. Si el motor no ofrece español, abre los ajustes de voz de Android y selecciona otro que incluya español sin conexión. Si faltan los datos de voz, descárgalos desde el motor. Comprueba el volumen multimedia.
+1. En **Ajustes → Activación → «Hola Pana»** elige 2, 15 o 60 minutos o **Sin límite**. Activa **Volver a esperar** para encadenar órdenes. Las opciones se guardan para la próxima sesión. Para oír la previsión en segundo plano autoriza su lectura en **Privacidad y permisos**. En **Voz y respuestas**, usa **Comprobar voz local** y **Probar voz**. Si el motor no ofrece español, abre los ajustes de voz de Android y selecciona otro que incluya español sin conexión. Si faltan los datos de voz, descárgalos desde el motor. Comprueba el volumen multimedia.
 2. Vuelve al inicio y pulsa **Esperar «Hola Pana»**. Concede micrófono y notificaciones. Espera la señal breve y el estado **Esperando «Hola Pana»** antes de cambiar de app o bloquear. Si no ves la notificación, comprueba el canal **Sesión de voz** en Android.
-3. Di «Hola Pana» y haz una pausa. Tras la doble señal tienes 12 segundos para decir «qué tiempo hace en París» y dejar un silencio. También puedes probar todo seguido. El volumen, la vibración y la ruta de audio pueden afectar a las señales.
+3. Di «Hola Pana» y haz una pausa. Espera la doble señal y di «qué tiempo hace en París» dejando un silencio al final. La ventana es de hasta 12 segundos desde que se reconoce el saludo; en modo híbrido incluye la conexión del micrófono Bluetooth. También puedes probar todo seguido. El volumen, la vibración y la ruta de audio pueden afectar a las señales.
 4. Toca la notificación para volver a Pana o ejecutar la acción indicada si hay una orden pendiente o **Detener** para cerrar la sesión. Con repetición se vuelve a esperar el saludo después de cada respuesta. El límite es compartido entre turnos. Sin repetición termina tras una orden. No se reinicia al arrancar el móvil. Para una orden directa usa **Escuchar una orden** sin saludo.
 
 Con la pantalla desbloqueada, Pana muestra avisos breves tras las órdenes de voz. La notificación de sesión sigue disponible para detener la escucha o abrir la aplicación indicada.
 
 Si Pana reconoce el saludo pero no entiende la orden, emite un tono de error. También lo oirás si se agotan los 12 segundos para hablar. El ruido sin saludo no recibe respuesta. Activa **Leer respuestas, errores y confirmaciones por voz** para escuchar «No he entendido la orden» y distinguir cuándo debes tocar la notificación, cuándo Pana ha programado el aviso y cuándo solo ha enviado una solicitud a Reloj. Si falla la voz local, los avisos ordinarios usan tonos y las llamadas por voz se cancelan. La autorización del tiempo en segundo plano sigue siendo independiente.
 
-Por defecto se contrastan dictado y detector de saludo. Si activas **Usar un solo reconocedor durante la espera**, solo funciona el dictado local y necesita reconocer «Hola Pana» completo. Esto reduce el trabajo por bloque de audio pero puede cambiar los aciertos. Se reutiliza el modelo entre turnos y se libera el micrófono durante consultas, reproducción y confirmaciones. No identifica al hablante y puede confundir expresiones parecidas. La espera mantiene la CPU y el micrófono activos.
+Por defecto se contrastan dictado y detector de saludo. Si activas **Usar un solo reconocedor durante la espera** en **Avanzado**, solo funciona el dictado local y necesita reconocer «Hola Pana» completo. Esto reduce el trabajo por bloque de audio pero puede cambiar los aciertos. Se reutiliza el modelo entre turnos y se libera el micrófono durante consultas, reproducción y confirmaciones. No identifica al hablante y puede confundir expresiones parecidas. La espera mantiene la CPU y el micrófono activos.
 
 ### Inicio con auriculares Bluetooth
 
 Activa **Activar «Hola Pana» al conectar auriculares de llamadas** y concede los permisos de micrófono, dispositivos cercanos y notificaciones. Conecta los auriculares después. La opción responde a la conexión del perfil de llamadas Bluetooth clásico (HFP). Encender el Bluetooth, conectar solo audio multimedia o usar exclusivamente LE Audio no activa esta función.
 
 - Con Pana visible y el móvil desbloqueado, se inicia la espera. Como asistente activo, Pana también intenta iniciar la escucha en segundo plano o con bloqueo. Si no está activo como asistente o el inicio se rechaza, toca la notificación **Auriculares conectados**. Android puede pedir desbloquear. Mantén habilitado también el canal **Sesión de voz**.
-- Esta sesión exige micrófono Bluetooth y repite la espera sin límite. No modifica la duración ni la repetición elegidas para el inicio manual. Al desconectar los auriculares o desactivar la opción se detiene la sesión automática. Si la detienes manualmente, espera a la siguiente conexión para volver a iniciarla.
+- Esta sesión repite la espera sin límite. Usa la opción **Micrófono al conectar auriculares**, que inicialmente está en **Auriculares Bluetooth**. El inicio manual conserva sus propios ajustes de micrófono, duración y repetición. Al desconectar los auriculares o desactivar la opción se detiene la sesión automática. Si la detienes manualmente, espera a la siguiente conexión para volver a iniciarla.
 - Prueba con un solo dispositivo de llamadas. También puede activarse al conectar un manos libres del coche. Cualquier voz que llegue al micrófono puede dar órdenes. Android elige la salida de audio.
+
+### Escuchar música mientras Pana espera
+
+- Elige **Teléfono** para usar el micrófono del móvil o **Híbrido (experimental)** para usarlo durante la espera y cambiar al micrófono Bluetooth tras un «Hola Pana» separado. Con cualquiera de los dos, Pana no activa el perfil de llamadas durante la espera. Si llevas el móvil guardado, puede costar más detectar el saludo.
+- En modo híbrido, espera la doble señal antes de dictar la orden. Si dices la orden en la misma frase que el saludo, Pana la reconoce con el micrófono del móvil y solo necesita Bluetooth si debe escuchar una confirmación por voz.
+- Activa **Pausar la reproducción al activar Pana** para solicitar una pausa temporal al reconocer «Hola Pana» o al iniciar la escucha directa desde la app, el dispositivo o los auriculares. Pana mantiene la pausa hasta terminar de responder, incluso si hay un error, se agota el tiempo o hay que confirmar una llamada. La pausa y la reanudación dependen del reproductor. Si Pana envía la solicitud de llamada, Android gestiona el audio a partir de ese momento.
+
+Para comprobarlo, compara la misma pista con Pana detenido y en espera, primero con **Teléfono** y luego con **Híbrido**. Invoca también al asistente con el botón de los auriculares y comprueba que la pista se pausa antes de dictar y se recupera al terminar. Prueba con el móvil guardado y bloqueado, con una orden válida, otra que falle y una llamada cancelada en la confirmación. Si pruebas una llamada real, comprueba que la música no se oye al marcar y que el reproductor la recupera al colgar. Comprueba también que una pista que ya estaba en pausa no empieza al acabar la orden.
 
 ## Qué ocurre con otra aplicación abierta o la pantalla bloqueada
 
@@ -70,7 +83,7 @@ Activa **Activar «Hola Pana» al conectar auriculares de llamadas** y concede l
 
 ### Llamadas telefónicas con confirmación por voz
 
-1. En **Ajustes → Llamadas telefónicas**, activa **Permitir llamadas con confirmación por voz en segundo plano** y concede el permiso para llamar. Si también quieres llamar con el móvil bloqueado o la pantalla apagada, activa **Permitir llamadas también con el móvil bloqueado**. Ambas opciones están desactivadas inicialmente y se aplican al iniciar una nueva sesión.
+1. En **Ajustes → Llamadas y contactos**, activa **Permitir llamadas con confirmación por voz en segundo plano** y concede el permiso para llamar. Si también quieres llamar con el móvil bloqueado o la pantalla apagada, activa **Permitir llamadas también con el móvil bloqueado**. Ambas opciones están desactivadas inicialmente y se aplican al iniciar una nueva sesión.
 2. Configura un alias con teléfono o concede acceso a **Agenda**. Con la escucha iniciada y Pana en segundo plano, di «Hola Pana, llama a Ana»; si invocaste el asistente para una sola orden, omite «Hola Pana».
 3. Espera a que termine la pregunta. Di «confirmo» o «cancela», sin repetir el saludo. Tienes hasta ocho segundos, limitados por el tiempo restante de la sesión. La pregunta usa una voz local aunque la lectura de respuestas esté desactivada. El silencio o una frase no reconocida cancelan la llamada.
 

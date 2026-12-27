@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ListeningTest {
+    @Test fun missingOrUnknownMicrophoneSettingsKeepTheirLegacyDefaults() {
+        assertEquals(MicrophonePolicy.PHONE, storedMicrophone(null, MicrophonePolicy.PHONE))
+        assertEquals(MicrophonePolicy.BLUETOOTH, storedMicrophone(null, MicrophonePolicy.BLUETOOTH))
+        assertEquals(MicrophonePolicy.BLUETOOTH, storedMicrophone("unknown", MicrophonePolicy.BLUETOOTH))
+        assertEquals(MicrophonePolicy.HYBRID, storedMicrophone("HYBRID", MicrophonePolicy.BLUETOOTH))
+    }
+
     @Test fun onlyAnAddressedUnknownCommandEndsTheTurn() {
         val turn = VoiceSession(true, 60_000)
         assertNull(VoiceSession(true, 100).accept("ruido", "", 100))
@@ -19,6 +26,13 @@ class ListeningTest {
         val session = ListeningSession(false, true, 0, 100)
         assertEquals(12100L, session.end)
         assertFalse(session.anotherTurn(101))
+    }
+
+    @Test fun playbackFocusStartsBeforeDirectCaptureOrAfterTheGreeting() {
+        assertEquals(PlaybackFocusTiming.BEFORE_CAPTURE, PlaybackFocusTiming.forSession(wake = false, pausePlayback = true))
+        assertEquals(PlaybackFocusTiming.ON_GREETING, PlaybackFocusTiming.forSession(wake = true, pausePlayback = true))
+        assertEquals(PlaybackFocusTiming.DISABLED, PlaybackFocusTiming.forSession(wake = false, pausePlayback = false))
+        assertEquals(PlaybackFocusTiming.DISABLED, PlaybackFocusTiming.forSession(wake = true, pausePlayback = false))
     }
 
     @Test fun wakeBudgetIncludesLastCommand() {

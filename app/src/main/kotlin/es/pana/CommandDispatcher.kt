@@ -5,7 +5,13 @@ import android.os.SystemClock
 import kotlinx.coroutines.*
 
 internal enum class Cue { ERROR, REVIEW, SENT, SCHEDULED }
-internal data class TurnOutcome(val message: String, val cue: Cue? = null, val read: Boolean = false, val endSession: Boolean = false)
+internal data class TurnOutcome(
+    val message: String,
+    val cue: Cue? = null,
+    val read: Boolean = false,
+    val endSession: Boolean = false,
+    val callSubmitted: Boolean = false,
+)
 
 internal suspend fun <T> withReviewPrompt(
     prompt: suspend () -> Unit,

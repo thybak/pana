@@ -13,8 +13,6 @@ class Listen : Service() {
     private var lease: AudioOwner.Lease? = null
     private var sessionJob: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val ui = Handler(Looper.getMainLooper())
-    private var tone: ToneGenerator? = null
     private var cpu: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?) = null
@@ -45,7 +43,7 @@ class Listen : Service() {
         HeadsetReceiver.dismiss(this)
         val wake = automatic || intent.getBooleanExtra("wake", false)
         val saved = ListeningOptions.load(this)
-        val options = if (automatic) saved.copy(minutes = 0, repeat = true, bluetooth = true) else saved
+        val options = if (automatic) saved.copy(minutes = 0, repeat = true, microphone = saved.headsetMicrophone) else saved
         Voice.status("Preparando modelo local…")
         Voice.output = ""
         try {
@@ -63,8 +61,10 @@ class Listen : Service() {
                 runSession(wake, options)
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (route: AudioRouteUnavailable) {
+                Voice.output = route.message.orEmpty()
             } catch (_: Exception) {
-                Voice.output = if (options.bluetooth) "Comprueba la conexión de voz Bluetooth y el modelo."
+                Voice.output = if (options.microphone != MicrophonePolicy.PHONE) "Comprueba la conexión de voz Bluetooth y el modelo."
                     else "No se pudo completar la sesión. Comprueba el modelo y el micrófono."
             } catch (_: LinkageError) {
                 Voice.output = "No se pudo cargar el motor de voz local."
@@ -87,6 +87,10 @@ class Listen : Service() {
             withContext(Sessions.dispatcher) {
                 Capture(this@Listen, { !isActive }, ::listening).use { capture ->
                     val session = ListeningSession(wake, options.repeat, options.minutes, SystemClock.elapsedRealtime(), options.lowPower)
+                    val microphone = options.microphone.takeIf { wake || it == MicrophonePolicy.BLUETOOTH }
+                    val bluetooth = microphone == MicrophonePolicy.BLUETOOTH || microphone == MicrophonePolicy.HYBRID
+                    val audio = checkNotNull(getSystemService(AudioManager::class.java))
+                    val listeningJob = coroutineContext.job
                     val phone = PhoneCalls(this@Listen)
                     val contacts = ContactResolver(this@Listen)
                     val calls = VoiceCallCoordinator(
@@ -98,7 +102,20 @@ class Listen : Service() {
                                     .allows(locked, phone.permitted())
                         },
                         availableFor = phone::availableFor,
-                        audioReady = { !options.bluetooth || capture.hasHeadsetRoute() },
+                        audioReady = { !bluetooth || capture.hasHeadsetRoute() },
+                        prepareAudio = {
+                            // A combined greeting and call can reach dispatch using only the phone mic.
+                            if (microphone == MicrophonePolicy.HYBRID && !capture.hasHeadsetRoute()) {
+                                update("Conectando micrófono Bluetooth…")
+                                withContext(Sessions.dispatcher) {
+                                    try {
+                                        capture.prepareHeadsetRoute(session.end)
+                                    } catch (_: SecurityException) {
+                                        false
+                                    }
+                                }
+                            } else true
+                        },
                         ask = { question ->
                             update("Confirmación de llamada por voz…")
                             withTimeoutOrNull(session.end - SystemClock.elapsedRealtime()) {
@@ -109,7 +126,7 @@ class Listen : Service() {
                             update("Esperando confirmación por voz…", deadline)
                             withContext(Sessions.dispatcher) {
                                 try {
-                                    capture.listenForConfirmation(options.bluetooth, deadline)
+                                    capture.listenForConfirmation(microphone, deadline)
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (_: RuntimeException) {
@@ -129,18 +146,45 @@ class Listen : Service() {
                     )
                     val dispatcher = CommandDispatcher(this@Listen, options,
                         { present(it, options) }, ::update, capture::releaseRoute, phone, calls)
+                    val focusTiming = PlaybackFocusTiming.forSession(wake, options.pausePlayback)
+                    var firstTurn = true
                     do {
                         ensureActive()
-                        val command = capture.listen(options.bluetooth, session) ?: break
-                        ensureActive()
+                        val focus = if (focusTiming != PlaybackFocusTiming.DISABLED) PlaybackFocus(audio) {
+                            listeningJob.cancel()
+                        } else null
+                        var activated = false
                         val finish = try {
+                            if (focusTiming == PlaybackFocusTiming.BEFORE_CAPTURE) {
+                                withContext(Dispatchers.Main.immediate) { focus?.request() }
+                            }
+                            val command = capture.listen(microphone, session, firstTurn || !options.pausePlayback) {
+                                activated = true
+                                if (focusTiming == PlaybackFocusTiming.ON_GREETING) {
+                                    withContext(Dispatchers.Main.immediate) { focus?.request() }
+                                }
+                            } ?: break
+                            firstTurn = false
+                            ensureActive()
                             withContext(Dispatchers.Main.immediate) {
                                 val outcome = dispatcher.dispatch(command)
                                 present(outcome, options)
+                                if (outcome.callSubmitted) focus?.awaitCallHandoff()
                                 outcome.endSession
                             }
+                        } catch (route: AudioRouteUnavailable) {
+                            if (!activated) throw route
+                            firstTurn = false
+                            withContext(Dispatchers.Main.immediate) {
+                                present(TurnOutcome(route.message.orEmpty(), Cue.ERROR), options)
+                            }
+                            false
                         } finally {
-                            capture.releaseRoute()
+                            try {
+                                capture.releaseRoute()
+                            } finally {
+                                if (focus != null) withContext(NonCancellable + Dispatchers.Main.immediate) { focus.close() }
+                            }
                         }
                         if (finish) break
                     } while (session.anotherTurn(SystemClock.elapsedRealtime()))
@@ -212,18 +256,26 @@ class Listen : Service() {
         }
     }
 
-    private fun listening(message: String, deadline: Long, activated: Boolean) {
-        ui.post {
-            if (!scope.isActive) return@post
+    private suspend fun listening(message: String, deadline: Long, cue: ListeningCue?) {
+        withContext(Dispatchers.Main.immediate) {
             update(message, if (deadline == Long.MAX_VALUE) 0 else deadline)
-            runCatching {
-                val player = tone ?: ToneGenerator(AudioManager.STREAM_MUSIC, 55).also { tone = it }
-                player.startTone(if (activated) ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_BEEP, 160)
-            }
+            if (cue == null) return@withContext
+            val activated = cue == ListeningCue.ACTIVATED
+            val audio = getSystemService(AudioManager::class.java)
+            val stream = if (audio?.mode == AudioManager.MODE_IN_COMMUNICATION && audio.communicationDevice.bluetooth())
+                AudioManager.STREAM_VOICE_CALL else AudioManager.STREAM_MUSIC
+            val player = runCatching { ToneGenerator(stream, 55) }.getOrNull()
             runCatching {
                 val pattern = if (activated) longArrayOf(0, 60, 80, 60) else longArrayOf(0, 60)
                 getSystemService(VibratorManager::class.java)?.defaultVibrator
                     ?.vibrate(VibrationEffect.createWaveform(pattern, -1))
+            }
+            try {
+                if (player?.startTone(if (activated) ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_BEEP, 160) == true) {
+                    delay(160)
+                }
+            } finally {
+                player?.release()
             }
         }
     }
@@ -236,8 +288,6 @@ class Listen : Service() {
     override fun onDestroy() {
         if (sessionJob == null) Sessions.audio.release(lease)
         scope.cancel()
-        ui.removeCallbacksAndMessages(null)
-        tone?.release()
         Voice.status("")
         cpu?.let { if (it.isHeld) it.release() }
         super.onDestroy()

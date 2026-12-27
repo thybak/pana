@@ -46,6 +46,7 @@ class VoiceCallTest {
         confirmed: List<PhoneMatch>? = initial,
         speak: Boolean = true,
         sent: Boolean = true,
+        prepare: Turn.() -> Boolean = { true },
         reply: Turn.() -> String? = { "confirmo" },
     ): TurnOutcome = VoiceCallCoordinator(
         resolve = { if (reads++ == 0) initial else confirmed },
@@ -67,6 +68,7 @@ class VoiceCallTest {
         },
         now = { now },
         sessionEnd = 10_000,
+        prepareAudio = { prepare() },
     ).call(command) {
         events += "revisión"
         TurnOutcome("Revisión")
@@ -78,7 +80,31 @@ class VoiceCallTest {
             val result = turn.call(listOf(ana), sent = sent)
             assertEquals(listOf("pregunta", "escucha", "libera", ana.number), turn.events)
             assertTrue(result.endSession)
+            assertEquals(sent, result.callSubmitted)
             assertEquals(2, turn.reads)
+        }
+    }
+
+    @Test fun preparesTheHeadsetOnlyForAnEligibleCallAndRechecksConsentBeforeSpeaking() = runBlocking {
+        val ready = Turn().apply { route = false }
+        val result = ready.call(listOf(ana), prepare = {
+            events += "conecta"
+            route = true
+            true
+        })
+        assertTrue(result.callSubmitted)
+        assertEquals(listOf("conecta", "pregunta", "escucha", "libera", ana.number), ready.events)
+
+        val ambiguous = Turn()
+        ambiguous.call(listOf(ana, other), prepare = { error("Se abrió el micrófono antes de resolver el destino") })
+        assertEquals(listOf("revisión"), ambiguous.events)
+
+        for (prepare in listOf<Turn.() -> Boolean>(
+            { false }, { consent = false; true }, { now = 10_000; true },
+        )) {
+            val turn = Turn()
+            assertFalse(turn.call(listOf(ana), prepare = prepare).callSubmitted)
+            assertTrue(turn.events.isEmpty())
         }
     }
 

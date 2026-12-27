@@ -66,6 +66,14 @@
         </service>
         <activity android:name=".LockedAssist" android:exported="false" android:showWhenLocked="true"
             android:excludeFromRecents="true" android:taskAffinity=""/>
+        <!-- Some HFP stacks start VOICE_COMMAND instead of showing the assistant session. -->
+        <activity-alias android:name=".HeadsetVoiceCommand" android:targetActivity=".LockedAssist"
+            android:exported="true" android:permission="android.permission.BLUETOOTH_PRIVILEGED">
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity-alias>
         <service android:name=".Listen" android:exported="false" android:foregroundServiceType="microphone"/>
     </application>
 </manifest>

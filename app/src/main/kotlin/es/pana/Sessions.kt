@@ -1,5 +1,6 @@
 package es.pana
 
+import android.os.SystemClock
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -33,6 +34,7 @@ internal object Sessions {
     val foreground = Foreground<Main>()
     var assistant: PanaAssistant? = null
     val audio = AudioOwner()
+    val activationCheck = ActivationCheck(SystemClock::elapsedRealtime)
     // Native cleanup of a cancelled capture must finish before the next model can load.
     val dispatcher by lazy { Executors.newSingleThreadExecutor().asCoroutineDispatcher() }
 }

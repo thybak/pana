@@ -15,6 +15,7 @@ internal class VoiceCallCoordinator(
     private val now: () -> Long,
     private val sessionEnd: Long,
     private val reportCancellation: (String) -> Unit = {},
+    private val prepareAudio: suspend () -> Boolean = { true },
 ) {
     // Before the question, unresolved prerequisites can use the manual dialer flow.
     // Afterwards a failed confirmation always cancels this attempt.
@@ -25,8 +26,10 @@ internal class VoiceCallCoordinator(
         val contact = matches.singleOrNull() ?: return review("He encontrado varios números. ")
         if (!availableFor(contact.number)) return review("Ese destino requiere revisión manual. ")
         if (!allowed()) return review("")
-        if (now() >= sessionEnd || !audioReady()) return cancelled("question_unavailable")
+        if (now() >= sessionEnd || !prepareAudio() || !audioReady()) return cancelled("question_unavailable")
         currentCoroutineContext().ensureActive()
+        if (!allowed()) return cancelled("authorization_changed")
+        if (now() >= sessionEnd) return cancelled("question_unavailable")
         if (!ask("¿Llamo a ${contact.name}? Di confirmo o cancela.")) {
             return cancelled("question_incomplete")
         }
@@ -50,7 +53,7 @@ internal class VoiceCallCoordinator(
         if (!allowed()) return cancelled("authorization_changed")
         if (now() >= confirmation.deadline) return cancelled("confirmation_expired")
         return if (request(contact.number)) {
-            TurnOutcome("Solicitud de llamada enviada a Teléfono.", endSession = true)
+            TurnOutcome("Solicitud de llamada enviada a Teléfono.", endSession = true, callSubmitted = true)
         } else {
             TurnOutcome("No se pudo enviar la solicitud de llamada.", endSession = true)
         }

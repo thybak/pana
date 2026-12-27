@@ -180,7 +180,8 @@ class Main : ComponentActivity() {
         if (blocked() || visible !== this) return
         val missing = buildList {
             add(Manifest.permission.RECORD_AUDIO)
-            if (options.bluetooth) add(Manifest.permission.BLUETOOTH_CONNECT)
+            if (options.microphone == MicrophonePolicy.BLUETOOTH ||
+                (wake && options.microphone == MicrophonePolicy.HYBRID)) add(Manifest.permission.BLUETOOTH_CONNECT)
             if (wake && Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
         }.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) {

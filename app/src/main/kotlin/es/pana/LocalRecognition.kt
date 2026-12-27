@@ -24,7 +24,7 @@ class LocalRecognition : RecognitionService() {
                 withContext(Sessions.dispatcher) {
                     Capture(this@LocalRecognition, { !isActive }, { _, _, _ -> listener.readyForSpeech(Bundle()) },
                         { result = it }).use {
-                        it.listen(false, ListeningSession(false, false, 0, SystemClock.elapsedRealtime()))
+                        it.listen(null, ListeningSession(false, false, 0, SystemClock.elapsedRealtime()))
                     }
                 }
                 val text = result

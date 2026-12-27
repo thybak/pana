@@ -14,6 +14,7 @@ internal class VoiceCallCoordinator(
     private val request: (String) -> Boolean,
     private val now: () -> Long,
     private val sessionEnd: Long,
+    private val reportCancellation: (String) -> Unit = {},
 ) {
     // Before the question, unresolved prerequisites can use the manual dialer flow.
     // Afterwards a failed confirmation always cancels this attempt.
@@ -24,19 +25,30 @@ internal class VoiceCallCoordinator(
         val contact = matches.singleOrNull() ?: return review("He encontrado varios números. ")
         if (!availableFor(contact.number)) return review("Ese destino requiere revisión manual. ")
         if (!allowed()) return review("")
-        if (now() >= sessionEnd || !audioReady()) return cancelled()
+        if (now() >= sessionEnd || !audioReady()) return cancelled("question_unavailable")
         currentCoroutineContext().ensureActive()
-        if (!ask("¿Llamo a ${contact.name}? Para confirmar, di sí, llama. Para cancelar, di cancela.")) return cancelled()
+        if (!ask("¿Llamo a ${contact.name}? Di confirmo o cancela.")) {
+            return cancelled("question_incomplete")
+        }
         val confirmation = CallConfirmation(now(), sessionEnd)
-        if (!allowed() || !audioReady() || now() >= confirmation.deadline) return cancelled()
-        if (!confirmation.accept(listen(confirmation.deadline), now())) return cancelled()
-        if (resolve(command)?.singleOrNull() != contact || !availableFor(contact.number)) return cancelled()
+        if (!allowed()) return cancelled("authorization_changed")
+        if (!audioReady()) return cancelled("audio_route_lost")
+        if (now() >= confirmation.deadline) return cancelled("confirmation_expired")
+        val answer = listen(confirmation.deadline)
+        val answeredAt = now()
+        if (answeredAt >= confirmation.deadline) return cancelled("confirmation_expired")
+        if (answer == null) return cancelled("no_final_answer")
+        if (!confirmation.accept(answer, answeredAt)) return cancelled("answer_not_affirmative")
+        if (resolve(command)?.singleOrNull() != contact || !availableFor(contact.number)) {
+            return cancelled("destination_recheck_failed")
+        }
         currentCoroutineContext().ensureActive()
-        if (!audioReady()) return cancelled()
+        if (!audioReady()) return cancelled("audio_route_lost")
         releaseRoute()
         // The last checks and Telecom invocation run without suspension on the main dispatcher.
         currentCoroutineContext().ensureActive()
-        if (!allowed() || now() >= confirmation.deadline) return cancelled()
+        if (!allowed()) return cancelled("authorization_changed")
+        if (now() >= confirmation.deadline) return cancelled("confirmation_expired")
         return if (request(contact.number)) {
             TurnOutcome("Solicitud de llamada enviada a Teléfono.", endSession = true)
         } else {
@@ -44,5 +56,8 @@ internal class VoiceCallCoordinator(
         }
     }
 
-    private fun cancelled() = TurnOutcome("Llamada cancelada.", Cue.ERROR)
+    private fun cancelled(reason: String): TurnOutcome {
+        reportCancellation(reason)
+        return TurnOutcome("Llamada cancelada.", Cue.ERROR)
+    }
 }

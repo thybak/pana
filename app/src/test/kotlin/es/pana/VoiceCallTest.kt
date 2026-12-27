@@ -46,7 +46,7 @@ class VoiceCallTest {
         confirmed: List<PhoneMatch>? = initial,
         speak: Boolean = true,
         sent: Boolean = true,
-        reply: Turn.() -> String? = { "sí llama" },
+        reply: Turn.() -> String? = { "confirmo" },
     ): TurnOutcome = VoiceCallCoordinator(
         resolve = { if (reads++ == 0) initial else confirmed },
         allowed = { consent },

@@ -4,7 +4,7 @@ Asistente de voz en español para Android 12 o superior (ARM64 y x86_64). Vosk r
 
 ## Manual de usuario
 
-Puedes escribir órdenes y escuchar desde la aplicación sin cambiar el asistente de Android. Si quieres invocar Pana desde el sistema o iniciar la escucha al conectar los auriculares con el móvil bloqueado, configúralo como asistente predeterminado. Pana se integra con Android mediante `VoiceInteractionService`. La migración hasta 2E está aceptada en los entornos documentados; las nuevas llamadas de 2F están pendientes de validación.
+Puedes escribir órdenes y escuchar desde la aplicación sin cambiar el asistente de Android. Si quieres invocar Pana desde el sistema o iniciar la escucha al conectar los auriculares con el móvil bloqueado, configúralo como asistente predeterminado. Pana se integra con Android mediante `VoiceInteractionService`. La migración hasta 2E está aceptada en los entornos documentados. En 2F se ha comprobado el inicio de una llamada en segundo plano con «confirmo»; queda pendiente la validación completa.
 
 ### 1. Instalar Pana
 
@@ -72,7 +72,7 @@ Activa **Activar «Hola Pana» al conectar auriculares de llamadas** y concede l
 
 1. En **Ajustes → Llamadas telefónicas**, activa **Permitir llamadas con confirmación por voz en segundo plano** y concede el permiso para llamar. Si también quieres llamar con el móvil bloqueado o la pantalla apagada, activa **Permitir llamadas también con el móvil bloqueado**. Ambas opciones están desactivadas inicialmente y se aplican al iniciar una nueva sesión.
 2. Configura un alias con teléfono o concede acceso a **Agenda**. Con la escucha iniciada y Pana en segundo plano, di «Hola Pana, llama a Ana»; si invocaste el asistente para una sola orden, omite «Hola Pana».
-3. Espera a que termine «¿Llamo a Ana?». Di «sí, llama» o «cancela», sin repetir el saludo. Tienes hasta ocho segundos, limitados por el tiempo restante de la sesión. La pregunta usa una voz local aunque la lectura de respuestas esté desactivada. El silencio o una frase no reconocida cancelan la llamada.
+3. Espera a que termine la pregunta. Di «confirmo» o «cancela», sin repetir el saludo. Tienes hasta ocho segundos, limitados por el tiempo restante de la sesión. La pregunta usa una voz local aunque la lectura de respuestas esté desactivada. El silencio o una frase no reconocida cancelan la llamada.
 
 Si hay varios destinos o falta un permiso, se usa la revisión manual. Con Pana visible y el móvil desbloqueado sigue abriéndose el marcador. WhatsApp y Telegram conservan su propio flujo de confirmación. Android gestiona la llamada y puede mostrar un selector de SIM. Al enviar la solicitud, Pana termina la sesión incluso si estaba en repetición; no vuelve a escuchar al colgar. La solicitud no garantiza que la llamada se conecte.
 

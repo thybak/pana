@@ -2,9 +2,11 @@ package es.pana
 
 import android.app.*
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.os.*
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.util.Log
 import kotlinx.coroutines.*
 
 class Listen : Service() {
@@ -119,6 +121,11 @@ class Listen : Service() {
                         request = phone::request,
                         now = SystemClock::elapsedRealtime,
                         sessionEnd = session.end,
+                        reportCancellation = { reason ->
+                            if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+                                Log.d("PanaVoiceCall", "Cancelled: $reason")
+                            }
+                        },
                     )
                     val dispatcher = CommandDispatcher(this@Listen, options,
                         { present(it, options) }, ::update, capture::releaseRoute, phone, calls)

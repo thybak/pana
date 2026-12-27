@@ -24,8 +24,10 @@
         <intent><action android:name="android.intent.action.SET_TIMER"/><category android:name="android.intent.category.VOICE"/></intent>
     </queries>
     <application android:allowBackup="false" android:label="${appLabel}" android:usesCleartextTraffic="false"
+        android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar">
-        <activity android:name=".Main" android:exported="true" android:launchMode="singleTop">
+        <activity android:name=".Main" android:exported="true" android:launchMode="singleTop"
+            android:theme="@style/Theme.Pana">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

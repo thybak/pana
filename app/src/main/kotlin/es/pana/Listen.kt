@@ -158,7 +158,7 @@ class Listen : Service() {
             PendingIntent.FLAG_IMMUTABLE)
         val open = PendingIntent.getActivity(this, 0, Intent(this, Main::class.java)
             .setAction(Review.current?.action).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, "mic").setSmallIcon(android.R.drawable.ic_btn_speak_now)
+        return Notification.Builder(this, "mic").setSmallIcon(R.drawable.ic_notification_pana)
             .setContentTitle("Pana").setContentText(Voice.state.value.phase)
             .setOnlyAlertOnce(true).setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true).setContentIntent(open)

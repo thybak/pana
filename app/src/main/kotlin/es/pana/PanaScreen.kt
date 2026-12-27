@@ -2,6 +2,7 @@ package es.pana
 
 import android.os.SystemClock
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -12,7 +13,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
@@ -37,13 +40,28 @@ internal fun PanaScreen(
     var settings by remember { mutableStateOf(false) }
     val output = voice.output
     val active = voice.active
-    MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF91E0CF), surface = Color(0xFF0F1E26))) {
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = colorResource(R.color.pana_accent),
+        surface = colorResource(R.color.pana_surface),
+    )) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 20.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                FlowRow(Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Pana", style = MaterialTheme.typography.headlineLarge)
-                    TextButton({ settings = !settings }) { Text(if (settings) "Volver al inicio" else "Ajustes") }
+                    Row(Modifier.align(Alignment.CenterVertically),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painterResource(R.drawable.pana_logo),
+                            contentDescription = null,
+                            modifier = Modifier.size(36.dp),
+                            colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
+                        )
+                        Text("Pana", style = MaterialTheme.typography.headlineLarge)
+                    }
+                    TextButton({ settings = !settings }, Modifier.align(Alignment.CenterVertically)) {
+                        Text(if (settings) "Volver al inicio" else "Ajustes")
+                    }
                 }
                 if (active) {
                     Text(voice.phase, color = MaterialTheme.colorScheme.primary,

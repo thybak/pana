@@ -40,7 +40,7 @@ class HeadsetReceiver : BroadcastReceiver() {
                 manager.createNotificationChannel(NotificationChannel("headset", "Auriculares conectados",
                     NotificationManager.IMPORTANCE_DEFAULT))
                 manager.notify(ID, Notification.Builder(context, "headset")
-                    .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                    .setSmallIcon(R.drawable.ic_notification_pana)
                     .setContentTitle("Pana · Auriculares conectados")
                     .setContentText("Toca para escuchar «Hola Pana» sin límite")
                     .setContentIntent(tap).setAutoCancel(true).build())

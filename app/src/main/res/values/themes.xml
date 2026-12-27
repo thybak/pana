@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Pana" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/pana_surface</item>
+        <item name="android:windowSplashScreenBackground">@color/pana_surface</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/pana_splash_logo</item>
+    </style>
+</resources>

@@ -14,7 +14,15 @@ internal enum class ClockProvider(val title: String) {
 internal enum class MicrophonePolicy(val title: String) {
     PHONE("Teléfono"),
     BLUETOOTH("Auriculares Bluetooth"),
-    HYBRID("Híbrido (experimental)"),
+    HYBRID("Híbrido (experimental)");
+
+    val needsBluetoothPermission get() = this != PHONE
+
+    fun forSession(wake: Boolean, headsetAvailable: Boolean): MicrophonePolicy = when {
+        this != HYBRID || wake -> this
+        headsetAvailable -> BLUETOOTH
+        else -> PHONE
+    }
 }
 
 internal fun storedMicrophone(value: String?, fallback: MicrophonePolicy) =
@@ -48,6 +56,9 @@ internal data class ListeningOptions(
         provider == ClockProvider.EXTERNAL, provider != ClockProvider.REVIEW && lockedClock)
 
     fun select(next: ClockProvider) = if (provider == next) this else copy(provider = next, lockedClock = false)
+
+    fun forStart(automatic: Boolean) =
+        if (automatic) copy(minutes = 0, repeat = true, microphone = headsetMicrophone) else this
 
     val duration get() = if (minutes == 0) "Sin límite" else "$minutes min"
 

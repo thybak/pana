@@ -142,7 +142,8 @@ private fun AudioSettings(options: ListeningOptions, change: (ListeningOptions) 
         MicrophoneChoices(options.headsetMicrophone) { change(options.copy(headsetMicrophone = it)) }
         Text("Si aparece una notificación de inicio, tócala. Como asistente, Pana puede empezar incluso con bloqueo.")
     }
-    Text("Teléfono e Híbrido usan el micrófono del móvil para esperar «Hola Pana» y conservan la calidad de la música. Si llevas el móvil guardado, puede costar más detectar el saludo. Híbrido usa los auriculares para la orden después del saludo. Bluetooth usa los auriculares también durante la espera y puede reducir la calidad de la música.")
+    Text("Teléfono e Híbrido usan el micrófono del móvil para esperar «Hola Pana» y conservan la calidad de la música. Si llevas el móvil guardado, puede costar más detectar el saludo. Híbrido cambia a los auriculares tras un saludo separado. Bluetooth usa los auriculares también durante la espera y puede reducir la calidad de la música.")
+    Text("En una orden directa desde la app, el dispositivo o los auriculares, Híbrido usa el micrófono Bluetooth si hay auriculares de llamadas y el del móvil si no los hay. Híbrido y Bluetooth necesitan el permiso de Dispositivos cercanos.")
     Option("Pausar la reproducción al activar Pana", options.pausePlayback) {
         change(options.copy(pausePlayback = it))
     }

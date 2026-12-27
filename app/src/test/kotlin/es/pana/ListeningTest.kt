@@ -11,6 +11,29 @@ class ListeningTest {
         assertEquals(MicrophonePolicy.HYBRID, storedMicrophone("HYBRID", MicrophonePolicy.BLUETOOTH))
     }
 
+    @Test fun hybridUsesBluetoothForDirectOrdersOnlyWhenAHeadsetIsAvailable() {
+        val hybrid = MicrophonePolicy.HYBRID
+        assertEquals(MicrophonePolicy.BLUETOOTH, hybrid.forSession(wake = false, headsetAvailable = true))
+        assertEquals(MicrophonePolicy.PHONE, hybrid.forSession(wake = false, headsetAvailable = false))
+        for (headsetAvailable in listOf(true, false)) {
+            assertEquals(hybrid, hybrid.forSession(wake = true, headsetAvailable = headsetAvailable))
+        }
+        assertTrue(hybrid.needsBluetoothPermission)
+    }
+
+    @Test fun explicitMicrophoneChoicesDoNotDependOnHeadsetAvailability() {
+        for (wake in listOf(true, false)) {
+            assertEquals(MicrophonePolicy.PHONE, MicrophonePolicy.PHONE.forSession(wake, headsetAvailable = true))
+            assertEquals(MicrophonePolicy.BLUETOOTH, MicrophonePolicy.BLUETOOTH.forSession(wake, headsetAvailable = false))
+        }
+    }
+
+    @Test fun automaticStartKeepsItsOwnMicrophonePreference() {
+        val options = ListeningOptions(microphone = MicrophonePolicy.HYBRID, headsetMicrophone = MicrophonePolicy.PHONE)
+        assertEquals(MicrophonePolicy.PHONE, options.forStart(automatic = true).microphone)
+        assertEquals(MicrophonePolicy.HYBRID, options.forStart(automatic = false).microphone)
+    }
+
     @Test fun onlyAnAddressedUnknownCommandEndsTheTurn() {
         val turn = VoiceSession(true, 60_000)
         assertNull(VoiceSession(true, 100).accept("ruido", "", 100))
@@ -25,6 +48,7 @@ class ListeningTest {
     @Test fun directNeverRepeats() {
         val session = ListeningSession(false, true, 0, 100)
         assertEquals(12100L, session.end)
+        assertEquals(session.end, session.turn().deadline)
         assertFalse(session.anotherTurn(101))
     }
 

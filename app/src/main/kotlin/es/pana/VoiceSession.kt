@@ -42,10 +42,7 @@ internal class ListeningSession(
 
     val useKeywordDecoder get() = wake && !lowPower
 
-    fun turn(now: Long): VoiceSession {
-        val deadline = if (wake) end else now + 12_000L
-        return VoiceSession(wake, deadline, deadline)
-    }
+    fun turn() = VoiceSession(wake, end, end)
 
     fun anotherTurn(now: Long) = wake && repeat && now < end
 }

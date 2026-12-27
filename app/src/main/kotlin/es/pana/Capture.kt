@@ -1,8 +1,14 @@
 package es.pana
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.*
+import android.os.Build
 import android.os.SystemClock
 import kotlinx.coroutines.delay
 import org.json.JSONObject
@@ -20,6 +26,8 @@ internal fun AudioDeviceInfo?.bluetooth() =
 internal enum class ListeningCue { START, ACTIVATED }
 
 private enum class Input { DEFAULT, PHONE, HEADSET }
+
+internal const val NEARBY_DEVICES_REQUIRED = "Abre Pana y concede el permiso de Dispositivos cercanos."
 
 internal class Capture(
     private val context: Context,
@@ -63,7 +71,8 @@ internal class Capture(
         activated: suspend () -> Unit = {},
     ): Command? {
         if (cancelled()) return Command.INVALID
-        val session = budget.turn(SystemClock.elapsedRealtime())
+        val session = budget.turn()
+        if (SystemClock.elapsedRealtime() >= session.deadline) return null
         val hybrid = policy == MicrophonePolicy.HYBRID && session.waiting
         val input = when {
             policy == null -> Input.DEFAULT
@@ -93,6 +102,24 @@ internal class Capture(
         } finally {
             if (!keepRoute) releaseRoute()
         }
+    }
+
+    suspend fun awaitHeadsetAvailability(deadline: Long): Boolean {
+        if (headsetAvailable()) return true
+        // A gesture can arrive before Android publishes the communication device.
+        delay(minOf(500L, deadline - SystemClock.elapsedRealtime()))
+        return headsetAvailable()
+    }
+
+    private fun headsetAvailable(): Boolean {
+        if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            throw AudioRouteUnavailable(NEARBY_DEVICES_REQUIRED)
+        }
+        if (audio.availableCommunicationDevices.any { it.bluetooth() }) return true
+        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return false
+        return adapter.getProfileConnectionState(BluetoothProfile.HEADSET) != BluetoothAdapter.STATE_DISCONNECTED ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                adapter.getProfileConnectionState(BluetoothProfile.LE_AUDIO) != BluetoothAdapter.STATE_DISCONNECTED)
     }
 
     suspend fun prepareHeadsetRoute(deadline: Long): Boolean {
@@ -154,7 +181,7 @@ internal class Capture(
         }
     }
 
-    // Main requests RECORD_AUDIO and, for forced routing, BLUETOOTH_CONNECT before start.
+    // Entry points check RECORD_AUDIO and Listen checks BLUETOOTH_CONNECT for headset routing.
     @SuppressLint("MissingPermission")
     private inline fun <T> withMic(input: Input, read: (AudioRecord) -> T): T {
         val source = if (input == Input.HEADSET) MediaRecorder.AudioSource.VOICE_COMMUNICATION

@@ -1,8 +1,10 @@
 package es.pana
 
+import android.Manifest
 import android.app.*
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.os.*
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -35,6 +37,14 @@ class Listen : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        val options = ListeningOptions.load(this).forStart(automatic)
+        if (options.microphone.needsBluetoothPermission &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            Voice.output = NEARBY_DEVICES_REQUIRED
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         lease = Sessions.audio.acquire(automatic, fromAssistant)
         if (lease == null) {
             stopSelf(startId)
@@ -42,8 +52,6 @@ class Listen : Service() {
         }
         HeadsetReceiver.dismiss(this)
         val wake = automatic || intent.getBooleanExtra("wake", false)
-        val saved = ListeningOptions.load(this)
-        val options = if (automatic) saved.copy(minutes = 0, repeat = true, microphone = saved.headsetMicrophone) else saved
         Voice.status("Preparando modelo local…")
         Voice.output = ""
         try {
@@ -87,8 +95,9 @@ class Listen : Service() {
             withContext(Sessions.dispatcher) {
                 Capture(this@Listen, { !isActive }, ::listening).use { capture ->
                     val session = ListeningSession(wake, options.repeat, options.minutes, SystemClock.elapsedRealtime(), options.lowPower)
-                    val microphone = options.microphone.takeIf { wake || it == MicrophonePolicy.BLUETOOTH }
-                    val bluetooth = microphone == MicrophonePolicy.BLUETOOTH || microphone == MicrophonePolicy.HYBRID
+                    val headsetAvailable = !wake && options.microphone == MicrophonePolicy.HYBRID &&
+                        capture.awaitHeadsetAvailability(session.end)
+                    val microphone = options.microphone.forSession(wake, headsetAvailable)
                     val audio = checkNotNull(getSystemService(AudioManager::class.java))
                     val listeningJob = coroutineContext.job
                     val phone = PhoneCalls(this@Listen)
@@ -102,7 +111,7 @@ class Listen : Service() {
                                     .allows(locked, phone.permitted())
                         },
                         availableFor = phone::availableFor,
-                        audioReady = { !bluetooth || capture.hasHeadsetRoute() },
+                        audioReady = { microphone == MicrophonePolicy.PHONE || capture.hasHeadsetRoute() },
                         prepareAudio = {
                             // A combined greeting and call can reach dispatch using only the phone mic.
                             if (microphone == MicrophonePolicy.HYBRID && !capture.hasHeadsetRoute()) {

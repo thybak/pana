@@ -48,6 +48,7 @@ class VoiceCallTest {
         sent: Boolean = true,
         prepare: Turn.() -> Boolean = { true },
         reply: Turn.() -> String? = { "confirmo" },
+        beforeRequest: Turn.() -> Unit = {},
     ): TurnOutcome = VoiceCallCoordinator(
         resolve = { if (reads++ == 0) initial else confirmed },
         allowed = { consent },
@@ -69,6 +70,7 @@ class VoiceCallTest {
         now = { now },
         sessionEnd = 10_000,
         prepareAudio = { prepare() },
+        beforeRequest = { beforeRequest() },
     ).call(command) {
         events += "revisión"
         TurnOutcome("Revisión")
@@ -106,6 +108,23 @@ class VoiceCallTest {
             assertFalse(turn.call(listOf(ana), prepare = prepare).callSubmitted)
             assertTrue(turn.events.isEmpty())
         }
+    }
+
+    @Test fun observesBeforeSubmissionOnlyAfterConfirmationAndChecksTheDeadlineAgain() = runBlocking {
+        val turn = Turn()
+        val result = turn.call(listOf(ana), beforeRequest = { events += "observa" })
+        assertTrue(result.callSubmitted)
+        assertEquals(listOf("pregunta", "escucha", "libera", "observa", ana.number), turn.events)
+
+        val expired = Turn()
+        val late = expired.call(listOf(ana), beforeRequest = { now = 8_100 })
+        assertFalse(late.callSubmitted)
+        assertTrue(ana.number !in expired.events)
+
+        val cancelled = Turn()
+        val declined = cancelled.call(listOf(ana), reply = { "cancela" }, beforeRequest = { events += "observa" })
+        assertFalse(declined.endSession)
+        assertEquals(listOf("pregunta", "escucha"), cancelled.events)
     }
 
     @Test fun fallsBackBeforeAskingWhenAgendaIsMissingOrAmbiguous() = runBlocking {

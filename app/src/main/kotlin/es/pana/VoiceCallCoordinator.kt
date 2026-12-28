@@ -16,6 +16,7 @@ internal class VoiceCallCoordinator(
     private val sessionEnd: Long,
     private val reportCancellation: (String) -> Unit = {},
     private val prepareAudio: suspend () -> Boolean = { true },
+    private val beforeRequest: () -> Unit = {},
 ) {
     // Before the question, unresolved prerequisites can use the manual dialer flow.
     // Afterwards a failed confirmation always cancels this attempt.
@@ -48,6 +49,7 @@ internal class VoiceCallCoordinator(
         currentCoroutineContext().ensureActive()
         if (!audioReady()) return cancelled("audio_route_lost")
         releaseRoute()
+        beforeRequest()
         // The last checks and Telecom invocation run without suspension on the main dispatcher.
         currentCoroutineContext().ensureActive()
         if (!allowed()) return cancelled("authorization_changed")

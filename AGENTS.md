@@ -131,7 +131,11 @@ initialization and playback. Keep settings diagnostics idle during capture.
   fresh, exact final answer within the shared session budget. Use the existing
   audio lease and model, start the confirmation mic after Spanish TTS ends,
   and recheck authorization, route and destination before releasing audio and
-  submitting once. End listening after submission; never retry or open the
-  dialer automatically after a possible submission. Keep contact details out of
-  notification text, and keep typed, foreground and chat commands on their
-  existing interactive paths.
+  submitting once. By default, end listening after submission; never retry or
+  open the dialer automatically after a possible submission. For the opt-in
+  locked-call resume path, keep the same repeating wake session and deadline,
+  release capture and playback focus, and require observed off-hook activity,
+  Telecom idle and a settled audio mode before restarting capture. Stop and
+  expiry still cancel the session; an unobservable attempt ends it. Keep
+  contact details out of notification text, and keep typed, foreground and chat
+  commands on their existing interactive paths.

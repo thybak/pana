@@ -80,11 +80,17 @@ internal fun SettingsScreen(
         SettingsPage.CLOCK -> ClockOptions(options, change, active)
         SettingsPage.CALLS -> {
             Option("Permitir llamadas con confirmación por voz en segundo plano", options.voiceCalls) {
-                change(options.copy(voiceCalls = it, lockedCalls = false))
+                change(options.copy(voiceCalls = it, lockedCalls = false, resumeAfterCall = false))
             }
             if (options.voiceCalls) {
                 Option("Permitir llamadas también con el móvil bloqueado", options.lockedCalls) {
-                    change(options.copy(lockedCalls = it))
+                    change(options.copy(lockedCalls = it, resumeAfterCall = false))
+                }
+                if (options.lockedCalls) {
+                    Option("Reanudar «Hola Pana» después de las llamadas", options.resumeAfterCall) {
+                        change(options.copy(resumeAfterCall = it))
+                    }
+                    Text("En sesiones con repetición, recupera la escucha tras terminar o cancelar una llamada si Android comunica su final. Requiere acceso al estado del teléfono.")
                 }
                 Text("Pana puede pronunciar el nombre del contacto. Cualquier voz o grabación podría dar la orden y confirmarla. Los permisos nuevos se aplican al iniciar otra sesión.")
             }

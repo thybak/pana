@@ -102,6 +102,17 @@ class Listen : Service() {
                     val listeningJob = coroutineContext.job
                     val phone = PhoneCalls(this@Listen)
                     val contacts = ContactResolver(this@Listen)
+                    var callMonitor: PhoneCallMonitor? = null
+                    var callSubmittedAt: Long? = null
+                    fun canResumeAfterCall(): Boolean {
+                        val current = ListeningOptions.load(this@Listen)
+                        return session.anotherTurn(SystemClock.elapsedRealtime()) &&
+                            options.resumeAfterCall && current.resumeAfterCall &&
+                            options.callConsent.restrictTo(current.callConsent).allows(true, phone.permitted()) &&
+                            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
+                            (!microphone.needsBluetoothPermission ||
+                                checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)
+                    }
                     val calls = VoiceCallCoordinator(
                         resolve = contacts::phone,
                         allowed = {
@@ -144,7 +155,16 @@ class Listen : Service() {
                             }
                         },
                         releaseRoute = capture::releaseRoute,
-                        request = phone::request,
+                        beforeRequest = {
+                            if (blocked() && canResumeAfterCall()) {
+                                callMonitor = PhoneCallMonitor.start(this@Listen)
+                            }
+                        },
+                        request = { number ->
+                            val submitted = phone.request(number)
+                            if (submitted && callMonitor != null) callSubmittedAt = SystemClock.elapsedRealtime()
+                            submitted
+                        },
                         now = SystemClock::elapsedRealtime,
                         sessionEnd = session.end,
                         reportCancellation = { reason ->
@@ -156,34 +176,53 @@ class Listen : Service() {
                     val dispatcher = CommandDispatcher(this@Listen, options,
                         { present(it, options) }, ::update, capture::releaseRoute, phone, calls)
                     val focusTiming = PlaybackFocusTiming.forSession(wake, options.pausePlayback)
-                    var firstTurn = true
+                    var signalStart = true
                     do {
                         ensureActive()
                         val focus = if (focusTiming != PlaybackFocusTiming.DISABLED) PlaybackFocus(audio) {
-                            listeningJob.cancel()
+                            if (callSubmittedAt == null) listeningJob.cancel()
                         } else null
                         var activated = false
                         val finish = try {
                             if (focusTiming == PlaybackFocusTiming.BEFORE_CAPTURE) {
                                 withContext(Dispatchers.Main.immediate) { focus?.request() }
                             }
-                            val command = capture.listen(microphone, session, firstTurn || !options.pausePlayback) {
+                            val command = capture.listen(microphone, session, signalStart || !options.pausePlayback) {
                                 activated = true
                                 if (focusTiming == PlaybackFocusTiming.ON_GREETING) {
                                     withContext(Dispatchers.Main.immediate) { focus?.request() }
                                 }
                             } ?: break
-                            firstTurn = false
+                            signalStart = false
                             ensureActive()
-                            withContext(Dispatchers.Main.immediate) {
+                            val endTurn = withContext(Dispatchers.Main.immediate) {
                                 val outcome = dispatcher.dispatch(command)
                                 present(outcome, options)
                                 if (outcome.callSubmitted) focus?.awaitCallHandoff()
+                                val submittedAt = callSubmittedAt
+                                if (submittedAt != null) {
+                                    focus?.close()
+                                    val visibleDeadline = if (session.end == Long.MAX_VALUE) 0 else session.end
+                                    return@withContext !checkNotNull(callMonitor).awaitEnd(
+                                        submittedAt, session.end, audio,
+                                        allowed = {
+                                            val allowed = canResumeAfterCall()
+                                            if (allowed && microphone == MicrophonePolicy.BLUETOOTH &&
+                                                !capture.headsetAvailable()
+                                            ) {
+                                                throw AudioRouteUnavailable("No se pudo recuperar el micrófono Bluetooth.")
+                                            }
+                                            allowed
+                                        },
+                                    ) { update(it, visibleDeadline) }
+                                }
                                 outcome.endSession
                             }
+                            signalStart = !endTurn && callSubmittedAt != null
+                            endTurn
                         } catch (route: AudioRouteUnavailable) {
-                            if (!activated) throw route
-                            firstTurn = false
+                            if (!activated || callSubmittedAt != null) throw route
+                            signalStart = false
                             withContext(Dispatchers.Main.immediate) {
                                 present(TurnOutcome(route.message.orEmpty(), Cue.ERROR), options)
                             }
@@ -192,7 +231,12 @@ class Listen : Service() {
                             try {
                                 capture.releaseRoute()
                             } finally {
-                                if (focus != null) withContext(NonCancellable + Dispatchers.Main.immediate) { focus.close() }
+                                if (focus != null || callMonitor != null) withContext(NonCancellable + Dispatchers.Main.immediate) {
+                                    focus?.close()
+                                    callMonitor?.close()
+                                    callMonitor = null
+                                    callSubmittedAt = null
+                                }
                             }
                         }
                         if (finish) break

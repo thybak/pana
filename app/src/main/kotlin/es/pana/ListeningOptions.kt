@@ -50,6 +50,7 @@ internal data class ListeningOptions(
     val lockedCalls: Boolean = false,
     val headsetMicrophone: MicrophonePolicy = MicrophonePolicy.BLUETOOTH,
     val pausePlayback: Boolean = false,
+    val resumeAfterCall: Boolean = false,
 ) {
     val callConsent get() = CallConsent(voiceCalls, voiceCalls && lockedCalls)
     val clockConsent get() = ClockConsent(provider == ClockProvider.INTERNAL,
@@ -70,7 +71,8 @@ internal data class ListeningOptions(
             .putBoolean("lowPower", lowPower).putBoolean("voiceClock", clockConsent.voice)
             .putBoolean("autoHeadset", autoHeadset)
             .putString("headsetMicrophone", headsetMicrophone.name).putBoolean("pausePlayback", pausePlayback)
-            .putBoolean("voiceCalls", voiceCalls).putBoolean("lockedCalls", callConsent.locked).apply()
+            .putBoolean("voiceCalls", voiceCalls).putBoolean("lockedCalls", callConsent.locked)
+            .putBoolean("resumeAfterCall", callConsent.locked && resumeAfterCall).apply()
     }
 
     companion object {
@@ -90,6 +92,7 @@ internal data class ListeningOptions(
                 lockedCalls = getBoolean("voiceCalls", false) && getBoolean("lockedCalls", false),
                 headsetMicrophone = storedMicrophone(getString("headsetMicrophone", null), MicrophonePolicy.BLUETOOTH),
                 pausePlayback = getBoolean("pausePlayback", false),
+                resumeAfterCall = getBoolean("resumeAfterCall", false),
             )
         }
     }

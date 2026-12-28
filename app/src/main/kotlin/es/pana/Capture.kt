@@ -111,7 +111,7 @@ internal class Capture(
         return headsetAvailable()
     }
 
-    private fun headsetAvailable(): Boolean {
+    fun headsetAvailable(): Boolean {
         if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             throw AudioRouteUnavailable(NEARBY_DEVICES_REQUIRED)
         }

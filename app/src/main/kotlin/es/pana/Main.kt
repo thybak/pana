@@ -54,7 +54,9 @@ class Main : ComponentActivity() {
             pending = null
             permissionDone?.complete(Unit)
             output = "Permiso denegado. Puedes concederlo en Ajustes de Android → Pana → Permisos."
-            if (Manifest.permission.READ_CONTACTS in result || Manifest.permission.CALL_PHONE in result) {
+            if (Manifest.permission.READ_CONTACTS in result || Manifest.permission.CALL_PHONE in result ||
+                Manifest.permission.READ_PHONE_STATE in result
+            ) {
                 settingsMessage = output
             }
         } else {
@@ -66,7 +68,11 @@ class Main : ComponentActivity() {
     private fun resumeAction() {
         contactsAllowed = granted(Manifest.permission.READ_CONTACTS)
         if (options.voiceCalls && !granted(Manifest.permission.CALL_PHONE)) {
-            options = options.copy(voiceCalls = false, lockedCalls = false)
+            options = options.copy(voiceCalls = false, lockedCalls = false, resumeAfterCall = false)
+            options.save(this)
+        }
+        if (options.resumeAfterCall && !granted(Manifest.permission.READ_PHONE_STATE)) {
+            options = options.copy(resumeAfterCall = false)
             options.save(this)
         }
         if (!ready || visible !== this) return
@@ -150,10 +156,18 @@ class Main : ComponentActivity() {
         if (blocked() || visible !== this) return
         if (next.voiceCalls && !granted(Manifest.permission.CALL_PHONE)) {
             pending = {
-                changeOptions(options.copy(voiceCalls = true, lockedCalls = false))
+                changeOptions(options.copy(voiceCalls = true, lockedCalls = false, resumeAfterCall = false))
                 settingsMessage = ""
             }
             permissions.launch(arrayOf(Manifest.permission.CALL_PHONE))
+            return
+        }
+        if (next.resumeAfterCall && !granted(Manifest.permission.READ_PHONE_STATE)) {
+            pending = {
+                if (options.callConsent.locked) changeOptions(options.copy(resumeAfterCall = true))
+                settingsMessage = ""
+            }
+            permissions.launch(arrayOf(Manifest.permission.READ_PHONE_STATE))
             return
         }
         if (next.autoHeadset && !options.autoHeadset) {

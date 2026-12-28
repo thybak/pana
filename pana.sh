@@ -4,8 +4,8 @@ cd "$(dirname "$0")"
 box=pana-android
 if [[ ${1:-} != --inside ]]; then
     case ${1:-check} in
-        check|test|build|lint|shell|adb|gradle) ;;
-        *) echo "Uso: bash pana.sh [check|test|build|lint|shell|adb ...|gradle ...]" >&2; exit 2 ;;
+        check|test|build|lint|shell|adb|aapt2|gradle) ;;
+        *) echo "Uso: bash pana.sh [check|test|build|lint|shell|adb ...|aapt2 ...|gradle ...]" >&2; exit 2 ;;
     esac
     export DBX_CONTAINER_MANAGER=podman
     if ! podman container exists "$box"; then
@@ -56,6 +56,7 @@ if (( $# )); then shift; fi
 case "$action" in
     shell) bash --norc -i; exit ;;
     adb) adb "$@"; exit ;;
+    aapt2) "$ANDROID_HOME/build-tools/36.0.0/aapt2" "$@"; exit ;;
 esac
 bash model.sh
 case "$action" in

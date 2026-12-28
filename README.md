@@ -149,43 +149,38 @@ El código y los resultados se comparten con el anfitrión. Las herramientas, la
 
 ### Instalación aislada de pruebas
 
-Para conservar la instalación habitual, genera **Pana (pruebas)** con su propio identificador y preferencias. Ambas compilaciones escriben en la misma ruta. Guarda una copia separada antes de volver a compilar.
+**Pana (pruebas)** (`es.pana.local.validation`) tiene sus propios datos y puede convivir con la versión oficial (`es.pana.local`). Para compilarla, ejecutar las pruebas y guardar una copia verificada del APK, usa Python 3.11 o posterior desde la raíz del proyecto:
 
 ```bash
-bash pana.sh gradle -PpanaTestInstall :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+python3 .agents/skills/pana-deploy-debug/scripts/deploy-debug.py build
 ```
 
-Comprueba que la compilación terminó correctamente y que `app/build/outputs/apk/debug/output-metadata.json` indica `es.pana.local.validation`. Copia el APK de esa carpeta al teléfono y sigue el manual. Solo esta variante incluye el receptor de diagnóstico protegido por el permiso de sistema `DUMP`. Los dos asistentes comparten el selector del sistema y pueden enviar avisos al mismo Reloj.
-
-Si prefieres instalar por ADB, activa la depuración USB y autoriza el ordenador. Con un solo dispositivo conectado, comprueba el perfil antes de instalar. Estos comandos son para una instalación nueva de la variante aislada.
+Usa el APK indicado al final del comando. Para instalarlo manualmente, cópialo al teléfono y ábrelo. Para instalarlo o actualizarlo por ADB, activa la depuración USB y autoriza el ordenador. Sustituye `SERIAL` por el identificador que muestra `adb devices` y `APK` por la ruta que imprimió `build`:
 
 ```bash
 bash pana.sh adb devices -l
-bash pana.sh adb shell am get-current-user
+python3 .agents/skills/pana-deploy-debug/scripts/deploy-debug.py preview SERIAL APK
 ```
 
-Sustituye `NUMERO` por el usuario que acabas de comprobar. La opción `-R` impide sustituir una instalación existente.
+Revisa el dispositivo, el perfil activo y la operación. Si la copia de pruebas está instalada en más de un perfil, la actualización de su código afecta a esos perfiles. Para continuar, usa el valor `plan` que devolvió `preview`:
 
 ```bash
-bash pana.sh adb install --user NUMERO -R app/build/outputs/apk/debug/app-debug.apk
+python3 .agents/skills/pana-deploy-debug/scripts/deploy-debug.py install SERIAL APK --expect PLAN
 ```
 
-Si aparece `unauthorized`, revisa el aviso del teléfono. Desactiva la depuración al terminar. Ejecuta `bash pana.sh check` para recuperar el APK habitual en el ordenador sin instalarlo.
+Si aparece `unauthorized`, revisa el aviso del teléfono. Desactiva la depuración al terminar. Los dos asistentes comparten el selector del sistema y pueden enviar avisos al mismo Reloj.
 
 ## Desarrollo e integración continua
 
 La aplicación usa Kotlin, Jetpack Compose y Material 3. Android Gradle Plugin 9.0.1 integra Kotlin 2.2.10. Mantén alineada la versión del plugin de Compose en `gradle/libs.versions.toml`. El módulo `app/build.gradle.kts` define las arquitecturas, el SDK y la preparación del modelo.
 
-- `Main.kt` gestiona permisos, preferencias y acciones externas. `PanaScreen.kt` contiene la interfaz.
-- `Listen.kt` controla el servicio, la notificación y el ciclo de escucha. `SpanishSpeech.kt` comprueba y reproduce voces locales. `Capture.kt` procesa audio PCM mono de 16 bits a 16 kHz en bloques de 1.600 muestras.
-- `PanaAssistant.kt` integra `VoiceInteractionService` con Android y abre las sesiones de asistente para invocaciones y envíos a Reloj.
-- `Command.kt` interpreta órdenes. `ExecutionPolicy.kt` evalúa el bloqueo. `VoiceSession.kt` controla la activación y `ExternalActions.kt` prepara acciones externas. `ContactResolver.kt` consulta el alias y la agenda; `VoiceCallCoordinator.kt` confirma el destino antes de solicitar la llamada mediante `PhoneCalls.kt`. `Weather.kt` consulta y formatea la previsión.
+Para orientarte en el código y los flujos de desarrollo, consulta [AGENTS.md](AGENTS.md).
 
 En GitHub Actions, **Pana Android** ejecuta pruebas unitarias, Android Lint y genera el artefacto `pana-debug` en cambios y pull requests a `main`, o al lanzarlo manualmente. La firma de depuración puede variar entre ejecuciones. El flujo [Pana Release](.github/workflows/release.yml) genera los APK firmados que se publican en GitHub Releases.
 
-## Validación física y siguientes pasos
+## Validación física
 
-Para medir el rendimiento, usa el mismo teléfono, tipo de compilación, permisos y volumen. Separa la primera extracción del modelo de las aperturas posteriores. Registra el tamaño del APK, el tiempo de arranque con `adb shell am start -W -S -n es.pana.local/es.pana.Main` y la memoria con `adb shell dumpsys meminfo es.pana.local` en reposo y durante la escucha. Repite las mediciones y compara medianas.
+Para medir el rendimiento, usa **Pana (pruebas)** con el mismo teléfono, tipo de compilación, permisos y volumen. Separa la primera extracción del modelo de las aperturas posteriores. Registra el tamaño del APK, el tiempo de arranque con `adb -s SERIAL shell am start -W -S -n es.pana.local.validation/es.pana.Main` y la memoria con `adb -s SERIAL shell dumpsys meminfo es.pana.local.validation` en reposo y durante la escucha. Repite las mediciones y compara medianas.
 
 Compara con la misma frase, primero sin auriculares y luego con Shokz. Prueba desconectar a mitad, bloquear antes de acabar una frase, sonido multimedia, modo avión y micrófono desactivado. Verifica que desaparezca el indicador de micro al terminar y que vuelva la calidad de música. Comprueba alarmas y temporizadores en la app de destino. Mide aciertos de 20 frases por ruta, falsas activaciones en conversaciones, tiempo hasta respuesta y consumo con igual duración y pantalla apagada. Para valorar uso diario compara reposo, escucha por botón y sesiones repetidas. No extrapoles dos minutos a un día entero.
 

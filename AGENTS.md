@@ -5,6 +5,22 @@ Keep code, identifiers, comments and engineering guidance in English. Use Spanis
 the UI, spoken feedback, command examples, Spanish test inputs and README.
 Keep internal plans and migration notes under the ignored `work/` directory.
 
+## Development workflows
+
+Use the skills under `.agents/skills/` for the corresponding workflows:
+
+- `pana-release`: semantic version bumps, release preparation and tag publication.
+- `pana-commit`: Conventional Commits and publication of reviewed Git changes.
+- `pana-deploy-debug`: isolated debug builds and installation over USB ADB.
+- `pana-docs`: maintain `AGENTS.md`, the public README and private maintainer notes.
+
+After implementation, assess documentation impact. After validating functional
+Android changes, offer once per task to install **Pana (pruebas)** over USB.
+Skip the offer for documentation, skills and unrelated tooling changes.
+Get explicit approval for each reviewed publication or installation before
+executing it. Repository workflows must work without the ignored `work/`
+directory; keep private GitHub setup notes in `work/RELEASING.md`.
+
 ## Stack and entry points
 
 - Single Android application module, Kotlin, Jetpack Compose, Material 3,
@@ -70,6 +86,8 @@ Run from the repository root. See README.md for Distrobox setup and device check
   Update its source list if extracting dependencies from those files.
 - `bash pana.sh check` runs tests, debug assembly and Android lint. Keep generated
   outputs and downloaded models out of source changes.
+- `python3 -B -m unittest discover -s .agents/tests` (Python 3.11+) tests the
+  release and deployment helpers without remote publication or a phone.
 - For voice changes, verify both listening modes on a device, including lock,
   background, cancellation, Bluetooth loss and missing speech data. Check
   alarms in the target clock app. JVM tests cannot verify audio or intent handling.

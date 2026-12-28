@@ -69,6 +69,52 @@ class ListeningTest {
         assertFalse(session.anotherTurn(session.end))
     }
 
+    @Test fun explicitActivationAcceptsAnOrderWithoutAGreeting() {
+        val session = ListeningSession(true, true, 2, 0)
+        val turn = session.turn()
+        val request = WakeActivation(turn.deadline)
+        assertNull(turn.accept("abre música", "", 99))
+        assertTrue(request.request(100))
+        assertFalse(request.request(101))
+        assertTrue(request.consume())
+        assertTrue(turn.activate(100, explicit = true))
+        assertTrue(turn.activatedExplicitly)
+        assertFalse(request.consume())
+        assertFalse(turn.activate(200, explicit = true))
+        assertEquals(12100L, turn.deadline)
+        assertEquals(Command.parse("abre música"), turn.accept("abre música", "", 200))
+        assertTrue(session.anotherTurn(200))
+        val next = session.turn()
+        assertTrue(next.waiting)
+        assertEquals(120000L, next.deadline)
+        assertFalse(request.request(201))
+    }
+
+    @Test fun explicitActivationCannotExtendOrReviveACompletedSession() {
+        val session = ListeningSession(true, false, 2, 0)
+        val turn = session.turn()
+        assertTrue(turn.activate(119999, explicit = true))
+        assertEquals(120000L, turn.deadline)
+        assertEquals(Command.INVALID, turn.accept("abre música", "", 120000))
+        assertFalse(session.anotherTurn(119999))
+        assertFalse(session.turn().activate(120000, explicit = true))
+        assertFalse(WakeActivation(session.end).request(120000))
+        assertFalse(ListeningSession(false, false, 0, 0).turn().activate(1, explicit = true))
+    }
+
+    @Test fun closingTheWakeWindowDropsAnUnconsumedRequest() {
+        val turn = ListeningSession(true, true, 2, 0).turn()
+        val request = WakeActivation(turn.deadline)
+        assertTrue(request.request(100))
+        assertNull(turn.accept("hola pana", "", 101))
+        request.close()
+        assertFalse(request.consume())
+        assertFalse(request.request(102))
+        assertFalse(turn.activate(102, explicit = true))
+        assertFalse(turn.activatedExplicitly)
+        assertEquals(12101L, turn.deadline)
+    }
+
     @Test fun unlimitedRequiresExplicitRepeatAndFreshGreeting() {
         assertFalse(ListeningSession(true, false, 0, 0).anotherTurn(1))
         val session = ListeningSession(true, true, 0, 0)

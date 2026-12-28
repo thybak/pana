@@ -102,8 +102,11 @@ ListeningOptions persists explicit user choices. Listen takes one snapshot per
 service start. Sessions tracks the resumed activity, assistant binding and exclusive
 audio lease shared by Listen and LocalRecognition. Voice is presentation state.
 The assistant disables assist context and screenshots. Direct assistant invocation
-uses the same Listen pipeline and lease as manual and headset starts; LocalRecognition
-only returns transcripts. Assistant selection is separate from call authorization:
+uses the same Listen pipeline and lease as manual and headset starts. During wake
+capture, an assistant invocation or in-app button can activate the current turn.
+Scope the signal to that waiting capture, discard pre-activation audio and preserve
+the original session deadline and options. LocalRecognition only returns transcripts.
+Assistant selection is separate from call authorization:
 `CALL_PHONE` is granted from visible settings, and Telecom does not require the dialer role.
 ClockRequest owns a single callback window. Task finish alone never confirms a request. A cancellable session serializes turns on a single audio dispatcher.
 Capture owns one Vosk model per session and releases the microphone before

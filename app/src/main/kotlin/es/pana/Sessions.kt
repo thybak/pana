@@ -16,7 +16,13 @@ internal class Foreground<T : Any> {
 }
 
 internal class AudioOwner {
-    class Lease(val automatic: Boolean, val assistant: Boolean)
+    class Lease(val automatic: Boolean, val assistant: Boolean) {
+        var wakeActivation: WakeActivation? = null
+
+        fun activateWake() {
+            wakeActivation?.request(SystemClock.elapsedRealtime())
+        }
+    }
     var owner: Lease? = null
         private set
 

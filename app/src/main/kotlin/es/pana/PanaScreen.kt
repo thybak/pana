@@ -30,6 +30,7 @@ internal fun PanaScreen(
     contactsAllowed: Boolean,
     settingsMessage: String,
     onContacts: () -> Unit,
+    onActivate: () -> Unit,
     onStop: () -> Unit,
     onText: (String) -> Unit,
     onSource: () -> Unit,
@@ -76,6 +77,9 @@ internal fun PanaScreen(
                     Text(voice.phase, color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.titleLarge)
                     Countdown(voice.deadline)
+                    if (voice.waitingForWake && page == null) {
+                        OutlinedButton(onActivate, Modifier.fillMaxWidth()) { Text("Escuchar una orden") }
+                    }
                     Button(onStop, Modifier.fillMaxWidth()) { Text("Detener sesión") }
                 }
                 key(page) {

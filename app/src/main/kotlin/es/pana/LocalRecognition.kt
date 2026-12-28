@@ -22,7 +22,7 @@ class LocalRecognition : RecognitionService() {
             try {
                 var result: String? = null
                 withContext(Sessions.dispatcher) {
-                    Capture(this@LocalRecognition, { !isActive }, { _, _, _ -> listener.readyForSpeech(Bundle()) },
+                    Capture(this@LocalRecognition, { !isActive }, { _, _, _, _ -> listener.readyForSpeech(Bundle()) },
                         { result = it }).use {
                         it.listen(null, ListeningSession(false, false, 0, SystemClock.elapsedRealtime()))
                     }

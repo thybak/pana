@@ -41,12 +41,13 @@ class PanaAssistant : VoiceInteractionService() {
 
     override fun onLaunchVoiceAssistFromKeyguard() {
         if (!assistantActive() || Sessions.activationCheck.receive()) return
+        if (handleActiveAudio()) return
         startActivity(Intent(this, LockedAssist::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     internal fun listenOnce() {
         if (!assistantActive() || Sessions.activationCheck.receive()) return
-        if (Sessions.audio.owner != null || pending != null) return
+        if (handleActiveAudio() || pending != null) return
         if (!hasAssistantMicrophone() || !hasVoiceNotifications()) {
             Voice.output = "Abre Pana y concede micrófono y notificaciones."
             return
@@ -56,6 +57,12 @@ class PanaAssistant : VoiceInteractionService() {
         } catch (_: RuntimeException) {
             Voice.output = "Abre Pana para iniciar la escucha."
         }
+    }
+
+    private fun handleActiveAudio(): Boolean {
+        val owner = Sessions.audio.owner ?: return false
+        if (pending == null && hasAssistantMicrophone() && hasVoiceNotifications()) owner.activateWake()
+        return true
     }
 
     internal fun readyForClock() = Sessions.assistant === this && pending == null && assistantActive()

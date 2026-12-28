@@ -22,6 +22,7 @@ class Listen : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent == null || intent.action == "stop") {
             Voice.output = "Sesión detenida."
+            lease?.wakeActivation?.close()
             scope.cancel()
             stopSelf()
             return START_NOT_STICKY
@@ -309,9 +310,10 @@ class Listen : Service() {
         }
     }
 
-    private suspend fun listening(message: String, deadline: Long, cue: ListeningCue?) {
+    private suspend fun listening(message: String, deadline: Long, cue: ListeningCue?, activation: WakeActivation?) {
         withContext(Dispatchers.Main.immediate) {
-            update(message, if (deadline == Long.MAX_VALUE) 0 else deadline)
+            lease?.wakeActivation = activation
+            update(message, if (deadline == Long.MAX_VALUE) 0 else deadline, waitingForWake = activation != null)
             if (cue == null) return@withContext
             val activated = cue == ListeningCue.ACTIVATED
             val audio = getSystemService(AudioManager::class.java)
@@ -333,12 +335,13 @@ class Listen : Service() {
         }
     }
 
-    private fun update(message: String, deadline: Long = 0) {
-        Voice.status(message, deadline)
+    private fun update(message: String, deadline: Long = 0, waitingForWake: Boolean = false) {
+        Voice.status(message, deadline, waitingForWake)
         getSystemService(NotificationManager::class.java)?.notify(1, notification())
     }
 
     override fun onDestroy() {
+        lease?.wakeActivation?.close()
         if (sessionJob == null) Sessions.audio.release(lease)
         scope.cancel()
         Voice.status("")

@@ -1,9 +1,35 @@
 package es.pana
 
-// A null result keeps the microphone open. Only a final phrase can arm the next turn.
+import java.util.concurrent.atomic.AtomicReference
+
+// Only the currently waiting capture publishes this one-shot signal.
+internal class WakeActivation(private val deadline: Long) {
+    private enum class State { WAITING, REQUESTED, CLOSED }
+    private val state = AtomicReference(State.WAITING)
+
+    fun request(now: Long) = now < deadline && state.compareAndSet(State.WAITING, State.REQUESTED)
+
+    fun consume() = state.compareAndSet(State.REQUESTED, State.CLOSED)
+
+    fun close() {
+        state.set(State.CLOSED)
+    }
+}
+
+// Speech activation requires a final phrase.
 internal class VoiceSession(wake: Boolean, var deadline: Long, private val end: Long = Long.MAX_VALUE) {
     var waiting = wake
         private set
+    var activatedExplicitly = false
+        private set
+
+    fun activate(now: Long, explicit: Boolean = false): Boolean {
+        if (!waiting || now >= deadline) return false
+        waiting = false
+        activatedExplicitly = explicit
+        deadline = minOf(end, now + 12_000L)
+        return true
+    }
 
     fun accept(text: String, keyword: String, now: Long): Command? {
         if (now >= deadline) return if (waiting) null else Command.INVALID
@@ -20,8 +46,7 @@ internal class VoiceSession(wake: Boolean, var deadline: Long, private val end: 
             }
             if (phrase !in listOf("hola", "ola", "")) return null
         }
-        waiting = false
-        deadline = minOf(end, now + 12_000L)
+        activate(now)
         return null
     }
 }

@@ -130,6 +130,11 @@ class Main : ComponentActivity() {
             PanaScreen(
                 Voice.state.collectAsState().value, initial, options, ::changeOptions, ::listen, ::save, contactsAllowed, settingsMessage,
                 onContacts = { requestContacts { settingsMessage = "" } },
+                onActivate = {
+                    if (visible === this && !blocked() && granted(Manifest.permission.RECORD_AUDIO)) {
+                        Sessions.audio.owner?.activateWake()
+                    }
+                },
                 onStop = {
                     stopService(Intent(this, Listen::class.java))
                     output = "Sesión detenida"

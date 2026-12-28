@@ -32,7 +32,7 @@ internal const val NEARBY_DEVICES_REQUIRED = "Abre Pana y concede el permiso de 
 internal class Capture(
     private val context: Context,
     private val cancelled: () -> Boolean,
-    private val status: suspend (String, Long, ListeningCue?) -> Unit,
+    private val status: suspend (String, Long, ListeningCue?, WakeActivation?) -> Unit,
     private val transcript: ((String) -> Unit)? = null,
 ) : AutoCloseable {
     private val model = Model(StorageService.sync(context, "vosk-model-small-es-0.42", "models"))
@@ -87,14 +87,20 @@ internal class Capture(
             }
             val first = record(session, input, budget.useKeywordDecoder, hybrid, activated,
                 if (signalStart) ListeningCue.START else null)
-            val command = if (hybrid && first == null && !session.waiting && !cancelled()) {
+            val command = if (first == null && !session.waiting && !cancelled() &&
+                (hybrid || session.activatedExplicitly)
+            ) {
                 if (SystemClock.elapsedRealtime() >= session.deadline) return Command.INVALID
-                status("Conectando micrófono Bluetooth…", session.deadline, null)
-                if (!prepareHeadsetRoute(session.deadline)) {
-                    if (cancelled()) return null
-                    throw AudioRouteUnavailable("No se pudo conectar el micrófono Bluetooth a tiempo.")
+                val preparing = if (hybrid) "Conectando micrófono Bluetooth…" else "Preparando el micrófono…"
+                status(preparing, session.deadline, null, null)
+                if (session.activatedExplicitly) activated()
+                if (hybrid) {
+                    if (!prepareHeadsetRoute(session.deadline)) {
+                        if (cancelled()) return null
+                        throw AudioRouteUnavailable("No se pudo conectar el micrófono Bluetooth a tiempo.")
+                    }
                 }
-                record(session, Input.HEADSET, keywordDecoder = false, switchOnGreeting = false,
+                record(session, if (hybrid) Input.HEADSET else input, keywordDecoder = false, switchOnGreeting = false,
                     activated = activated, cue = ListeningCue.ACTIVATED)
             } else first
             keepRoute = command != null && command.kind != Command.Kind.WEATHER
@@ -225,12 +231,17 @@ internal class Capture(
         activated: suspend () -> Unit,
         cue: ListeningCue?,
     ): Command? {
+        val activation = if (session.waiting) WakeActivation(session.deadline) else null
         val recognizer = Recognizer(model, RATE.toFloat())
         try {
             val detector = if (keywordDecoder) Recognizer(model, RATE.toFloat(), """["hola pana", "[unk]"]""") else null
             try {
                 return withMic(input) { mic ->
-                    readCommand(mic, recognizer, detector, session, input, switchOnGreeting, activated, cue)
+                    try {
+                        readCommand(mic, recognizer, detector, session, input, switchOnGreeting, activated, cue, activation)
+                    } finally {
+                        activation?.close()
+                    }
                 }
             } finally {
                 detector?.close()
@@ -249,6 +260,7 @@ internal class Capture(
         switchOnGreeting: Boolean,
         activated: suspend () -> Unit,
         cue: ListeningCue?,
+        activation: WakeActivation?,
     ): Command? {
         val buffer = ShortArray(1600)
         val routeError = when (input) {
@@ -269,14 +281,18 @@ internal class Capture(
         val order = route + "«Hola Pana» detectado · Di tu orden"
         val message = when {
             session.waiting -> route + "Esperando «Hola Pana»"
-            cue == ListeningCue.ACTIVATED -> order
+            cue == ListeningCue.ACTIVATED && !session.activatedExplicitly -> order
             else -> route + "Di tu orden"
         }
-        status(message, session.deadline, cue)
+        status(message, session.deadline, cue, activation)
         while (!cancelled() && SystemClock.elapsedRealtime() < session.deadline) {
             val count = mic.read(buffer, 0, buffer.size)
             if (cancelled()) return null
             if (count <= 0 || !matchesInput(mic, input)) throw AudioRouteUnavailable(routeError)
+            // Reopen the recorder and recognizer to discard all pre-activation audio.
+            if (activation?.consume() == true && session.activate(SystemClock.elapsedRealtime(), explicit = true)) {
+                return null
+            }
             val waiting = session.waiting
             if (waiting) detector?.acceptWaveForm(buffer, count)
             if (!recognizer.acceptWaveForm(buffer, count)) continue
@@ -292,15 +308,17 @@ internal class Capture(
             val command = session.accept(text, keyword, SystemClock.elapsedRealtime())
             if (command != null) {
                 if (waiting) {
+                    activation?.close()
                     activated()
-                    if (command != Command.INVALID) status("Orden detectada", 0, ListeningCue.ACTIVATED)
+                    if (command != Command.INVALID) status("Orden detectada", 0, ListeningCue.ACTIVATED, null)
                 }
                 return command
             }
             if (waiting && !session.waiting) {
+                activation?.close()
                 activated()
                 if (switchOnGreeting) return null
-                status(order, session.deadline, ListeningCue.ACTIVATED)
+                status(order, session.deadline, ListeningCue.ACTIVATED, null)
             }
         }
         return if (session.waiting) null else Command.INVALID

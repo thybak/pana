@@ -114,6 +114,29 @@ class Listen : Service() {
                             (!microphone.needsBluetoothPermission ||
                                 checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED)
                     }
+                    suspend fun prepareConfirmationAudio(): Boolean {
+                        if (microphone != MicrophonePolicy.HYBRID || capture.hasHeadsetRoute()) return true
+                        update("Conectando micrófono Bluetooth…")
+                        return withContext(Sessions.dispatcher) {
+                            try {
+                                capture.prepareHeadsetRoute(session.end)
+                            } catch (_: SecurityException) {
+                                false
+                            }
+                        }
+                    }
+                    suspend fun listenForConfirmation(deadline: Long): String? {
+                        update("Esperando confirmación por voz…", deadline)
+                        return withContext(Sessions.dispatcher) {
+                            try {
+                                capture.listenForConfirmation(microphone, deadline)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: RuntimeException) {
+                                null
+                            }
+                        }
+                    }
                     val calls = VoiceCallCoordinator(
                         resolve = contacts::phone,
                         allowed = {
@@ -124,37 +147,14 @@ class Listen : Service() {
                         },
                         availableFor = phone::availableFor,
                         audioReady = { microphone == MicrophonePolicy.PHONE || capture.hasHeadsetRoute() },
-                        prepareAudio = {
-                            // A combined greeting and call can reach dispatch using only the phone mic.
-                            if (microphone == MicrophonePolicy.HYBRID && !capture.hasHeadsetRoute()) {
-                                update("Conectando micrófono Bluetooth…")
-                                withContext(Sessions.dispatcher) {
-                                    try {
-                                        capture.prepareHeadsetRoute(session.end)
-                                    } catch (_: SecurityException) {
-                                        false
-                                    }
-                                }
-                            } else true
-                        },
+                        prepareAudio = ::prepareConfirmationAudio,
                         ask = { question ->
                             update("Confirmación de llamada por voz…")
                             withTimeoutOrNull(session.end - SystemClock.elapsedRealtime()) {
                                 SpanishSpeech(this@Listen).speak(question) == null
                             } == true
                         },
-                        listen = { deadline ->
-                            update("Esperando confirmación por voz…", deadline)
-                            withContext(Sessions.dispatcher) {
-                                try {
-                                    capture.listenForConfirmation(microphone, deadline)
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (_: RuntimeException) {
-                                    null
-                                }
-                            }
-                        },
+                        listen = ::listenForConfirmation,
                         releaseRoute = capture::releaseRoute,
                         beforeRequest = {
                             if (blocked() && canResumeAfterCall()) {
@@ -174,8 +174,22 @@ class Listen : Service() {
                             }
                         },
                     )
+                    val clock = ClockCoordinator(
+                        context = this@Listen,
+                        consent = options.clockConsent,
+                        sessionEnd = session.end,
+                        prepareAudio = {
+                            prepareConfirmationAudio() &&
+                                (microphone == MicrophonePolicy.PHONE || capture.hasHeadsetRoute())
+                        },
+                        ask = { question ->
+                            update("Aclarando la hora de la alarma…")
+                            SpanishSpeech(this@Listen).speak(question) == null
+                        },
+                        listen = ::listenForConfirmation,
+                    )
                     val dispatcher = CommandDispatcher(this@Listen, options,
-                        { present(it, options) }, ::update, capture::releaseRoute, phone, calls)
+                        { present(it, options) }, ::update, capture::releaseRoute, phone, calls, clock)
                     val focusTiming = PlaybackFocusTiming.forSession(wake, options.pausePlayback)
                     var signalStart = true
                     do {
@@ -262,6 +276,9 @@ class Listen : Service() {
             .setOngoing(true).setContentIntent(open)
             .addAction(Notification.Action.Builder(null, "Detener", stop).build())
             .apply {
+                if (Review.current != null) {
+                    setStyle(Notification.BigTextStyle().bigText(Voice.state.value.phase))
+                }
                 if (Voice.state.value.deadline > 0) {
                     setWhen(System.currentTimeMillis() + Voice.state.value.deadline - SystemClock.elapsedRealtime())
                     setUsesChronometer(true)

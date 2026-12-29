@@ -53,22 +53,23 @@ class SessionOwnershipTest {
         assertEquals(1, releases)
     }
 
-    @Test fun drainModeNeverTransfersInternalConsentToExternalClock() {
-        assertEquals(ClockProvider.REVIEW, storedProvider(true, false, acceptInternal = false))
-        assertEquals(ClockProvider.REVIEW, storedProvider(true, true, acceptInternal = false))
-        assertEquals(ClockProvider.EXTERNAL, storedProvider(false, true, acceptInternal = false))
+    @Test fun legacyConsentIsPreservedOnlyForExclusiveVoiceClock() {
+        for (locked in listOf(false, true)) {
+            val retained = storedClockConsent(native = false, voice = true, locked = locked)
+            assertEquals(ClockConsent(voice = true, locked = locked), retained)
+            for ((native, voice) in listOf(false to false, true to false, true to true)) {
+                assertEquals(ClockConsent(), storedClockConsent(native, voice, locked))
+            }
+            assertEquals(retained, storedClockConsent(native = false, voice = retained.voice, locked = retained.locked))
+        }
     }
 
-    @Test fun legacyProvidersAndLockConsent() {
-        for (native in listOf(false, true)) for (voice in listOf(false, true)) {
-            val provider = storedProvider(native, voice, acceptInternal = true)
-            val options = ListeningOptions(provider = provider, lockedClock = true)
-            assertEquals(native && !voice, options.clockConsent.native)
-            assertEquals(voice && !native, options.clockConsent.voice)
-            assertEquals(native != voice, options.clockConsent.locked)
-            for (next in ClockProvider.entries) {
-                assertEquals(next == provider && native != voice, options.select(next).clockConsent.locked)
-            }
-        }
+    @Test fun disablingVoiceClockAlsoRevokesLockConsent() {
+        val enabled = ListeningOptions(voiceClock = true, lockedClock = true)
+        val disabled = enabled.withVoiceClock(false)
+        assertEquals(ClockConsent(), disabled.clockConsent)
+        assertFalse(disabled.lockedClock)
+        assertEquals(ClockConsent(voice = true), disabled.withVoiceClock(true).clockConsent)
+        assertEquals(ClockConsent(), ListeningOptions().clockConsent)
     }
 }

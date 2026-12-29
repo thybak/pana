@@ -80,6 +80,7 @@ jobs:
           name: pana-unsigned
           path: unsigned
       - name: Check release and APK version
+        id: version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -118,6 +119,10 @@ jobs:
             if [[ ! "$previous_code" =~ ^[1-9][0-9]*$ ]] || (( code <= previous_code )); then
               echo "::error::versionCode must be greater than in $latest."
               exit 1
+            fi
+            if [[ "$previous_metadata" == *"name='android.permission.SCHEDULE_EXACT_ALARM'"* &&
+                  "$metadata" != *"name='android.permission.SCHEDULE_EXACT_ALARM'"* ]]; then
+              echo "retired_clock=true" >> "$GITHUB_OUTPUT"
             fi
           fi
       - name: Sign and verify APK
@@ -160,6 +165,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_COMMIT: ${{ needs.build.outputs.commit }}
+          RETIRED_CLOCK: ${{ steps.version.outputs.retired_clock }}
         run: |
           set -euo pipefail
           commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
@@ -168,5 +174,9 @@ jobs:
             exit 1
           }
           apk="dist/Pana-${TAG#v}.apk"
+          notes=()
+          if [[ "$RETIRED_CLOCK" == true ]]; then
+            notes=(--notes "**Antes de actualizar:** vuelve a crear en la aplicación Reloj las alarmas y los temporizadores pendientes del reloj interno de Pana. Esos avisos dejarán de funcionar tras actualizar; los que ya estén en Reloj se conservan.")
+          fi
           gh release create "$TAG" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --latest --title "Pana ${TAG#v}" --generate-notes
+            --verify-tag --latest --title "Pana ${TAG#v}" --generate-notes "${notes[@]}"

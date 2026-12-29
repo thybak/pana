@@ -20,7 +20,7 @@ class AssistantProbe : BroadcastReceiver() {
         resultData = "ready=${assistant != null} locked=$locked screen=$screen active=$busy auto=${(Sessions.audio.owner?.automatic == true)} bt=${state.phase.startsWith("Bluetooth")} enabled=${options.autoHeadset} clock=${options.clockConsent.voice}"
         if (assistant == null || !context.assistantActive()) return
         if (intent.action == "es.pana.CONFIGURE" && !locked && !busy) {
-            options.select(ClockProvider.EXTERNAL).copy(lockedClock = true, autoHeadset = true).save(context)
+            options.copy(voiceClock = true, lockedClock = true, autoHeadset = true).save(context)
             resultData = "configured"
             return
         }
@@ -32,7 +32,7 @@ class AssistantProbe : BroadcastReceiver() {
             }
             else -> return
         }
-        val target = context.voiceClockIntent(command)?.component ?: return
+        val target = context.voiceClockTarget(command) ?: return
         val result = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             try {

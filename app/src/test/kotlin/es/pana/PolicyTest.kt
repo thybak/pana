@@ -5,39 +5,31 @@ import org.junit.Test
 
 class PolicyTest {
     private val voice = ClockConsent(voice = true, locked = true)
-    private val native = ClockConsent(native = true, locked = true)
-    private val conflict = ClockConsent(native = true, voice = true, locked = true)
     private val clocks = listOf(
         Command.parse("temporizador de un minuto"), Command.parse("alarma a las 18:30"),
         Command(Command.Kind.ALARM, number = 0), Command(Command.Kind.ALARM, number = 1439),
         Command(Command.Kind.TIMER, number = 1), Command(Command.Kind.TIMER, number = 86400),
     )
 
-    @Test fun onlyOneEligibleProviderMayScheduleInBackground() {
+    @Test fun backgroundClockRequiresConsentForTheCurrentLockState() {
         for (command in clocks) {
             for (locked in listOf(false, true)) {
-                fun route(clock: ClockConsent, ready: Boolean = true, handler: Boolean = true) =
-                    command.route(locked, false, false, clock, ready, handler)
+                fun route(clock: ClockConsent) = command.route(locked, false, false, clock)
                 assertEquals(Route.VOICE_CLOCK, route(voice))
-                assertEquals(Route.NATIVE_CLOCK, route(native))
-                assertEquals(Route.NATIVE_CLOCK, route(native, ready = false, handler = false))
-                assertEquals(Route.REVIEW, route(voice, ready = false))
-                assertEquals(Route.REVIEW, route(voice, handler = false))
                 assertEquals(Route.REVIEW, route(ClockConsent(locked = true)))
-                assertEquals(Route.REVIEW, route(conflict))
+                assertEquals(Route.REVIEW, route(ClockConsent()))
                 assertEquals(if (locked) Route.REVIEW else Route.VOICE_CLOCK, route(voice.copy(locked = false)))
-                assertEquals(if (locked) Route.REVIEW else Route.NATIVE_CLOCK, route(native.copy(locked = false)))
             }
         }
     }
 
     @Test fun foregroundRequiresAnInteractiveUnlockedDevice() {
         for (command in clocks) {
-            for (clock in listOf(voice, native, conflict, ClockConsent())) {
-                assertEquals(Route.VISIBLE, command.route(false, true, false, clock, true, true))
-                assertEquals(Route.REVIEW, command.route(true, true, false, clock.copy(locked = false), true, true))
+            for (clock in listOf(voice, ClockConsent())) {
+                assertEquals(Route.VISIBLE, command.route(false, true, false, clock))
+                assertEquals(Route.REVIEW, command.route(true, true, false, clock.copy(locked = false)))
             }
-            assertEquals(Route.VOICE_CLOCK, command.route(true, true, false, voice, true, true))
+            assertEquals(Route.VOICE_CLOCK, command.route(true, true, false, voice))
         }
     }
 
@@ -48,37 +40,46 @@ class PolicyTest {
             Command(Command.Kind.ALARM, number = 60, alternative = 1440),
             Command(Command.Kind.TIMER, number = 30, alternative = 60),
         )) {
-            for (clock in listOf(native, voice)) {
-                assertEquals(Route.REJECT, command.route(false, true, true, clock, true, true))
-                assertEquals(Route.REJECT, command.route(false, false, true, clock, true, true))
-                assertEquals(Route.REJECT, command.route(true, false, true, clock, true, true))
+            for (clock in listOf(ClockConsent(), voice)) {
+                assertEquals(Route.REJECT, command.route(false, true, true, clock))
+                assertEquals(Route.REJECT, command.route(false, false, true, clock))
+                assertEquals(Route.REJECT, command.route(true, false, true, clock))
             }
         }
     }
 
     @Test fun settingsChangesCanOnlyRestrictSessionConsent() {
         assertEquals(voice, voice.restrictTo(voice))
-        assertEquals(ClockConsent(), native.restrictTo(voice))
-        assertEquals(ClockConsent(), voice.restrictTo(conflict))
+        assertEquals(ClockConsent(), ClockConsent().restrictTo(voice))
         assertEquals(ClockConsent(), voice.restrictTo(ClockConsent()))
         val unlocked = voice.copy(locked = false)
         assertEquals(unlocked, unlocked.restrictTo(voice))
         assertEquals(unlocked, voice.restrictTo(unlocked))
     }
 
-    @Test fun sensitiveAndAmbiguousActionsRequireUserGesture() {
-        for (clock in listOf(native, voice)) {
-            for (text in listOf("llama a ana", "abre música", "alarma a las seis")) {
+    @Test fun otherSensitiveActionsStillRequireUserGesture() {
+        for (clock in listOf(ClockConsent(), voice)) {
+            for (text in listOf("llama a ana", "abre música")) {
                 val command = Command.parse(text)
-                assertEquals(Route.VISIBLE, command.route(false, true, true, clock, true, true))
-                assertEquals(Route.REVIEW, command.route(false, false, true, clock, true, true))
-                assertEquals(Route.REVIEW, command.route(true, true, true, clock, true, true))
+                assertEquals(Route.VISIBLE, command.route(false, true, true, clock))
+                assertEquals(Route.REVIEW, command.route(false, false, true, clock))
+                assertEquals(Route.REVIEW, command.route(true, true, true, clock))
             }
             val weather = Command.parse("tiempo en Madrid")
-            assertEquals(Route.WEATHER, weather.route(false, true, false, clock, true, true))
-            assertEquals(Route.REJECT, weather.route(true, true, false, clock, true, true))
-            assertEquals(Route.WEATHER, weather.route(true, false, true, clock, true, true))
+            assertEquals(Route.WEATHER, weather.route(false, true, false, clock))
+            assertEquals(Route.REJECT, weather.route(true, true, false, clock))
+            assertEquals(Route.WEATHER, weather.route(true, false, true, clock))
         }
+    }
+
+    @Test fun ambiguousAlarmCanBeClarifiedByVoiceOnlyWithConsent() {
+        val command = Command.parse("alarma a las seis")
+        assertEquals(Route.VISIBLE, command.route(false, true, false, voice))
+        for (locked in listOf(true, false)) {
+            assertEquals(Route.VOICE_CLOCK, command.route(locked, false, false, voice))
+            assertEquals(Route.REVIEW, command.route(locked, false, false))
+        }
+        assertEquals(Route.REVIEW, command.route(true, false, false, voice.copy(locked = false)))
     }
 
     @Test fun notificationDescribesTheActionWithoutContactDetails() {

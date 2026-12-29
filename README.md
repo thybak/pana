@@ -13,6 +13,8 @@ Puedes escribir órdenes y escuchar desde la aplicación sin cambiar el asistent
 
 **Si ya tienes una compilación de depuración de Pana**, la primera versión firmada usa el mismo identificador (`es.pana.local`) con otra firma. Android no permite actualizarla encima: revisa los avisos pendientes antes de desinstalarla, ya que perderás los datos locales. Puedes instalar [Pana (pruebas)](#instalación-aislada-de-pruebas) junto a la versión de Releases.
 
+**Si actualizas desde una versión con el reloj interno de Pana**, vuelve a crear sus alarmas y temporizadores pendientes en la aplicación Reloj **antes de actualizar**. Los avisos internos dejarán de funcionar tras la actualización. Los que ya estén en Reloj se conservan.
+
 ### 2. Activar el asistente de Android
 
 1. Abre **Pana** o **Pana (pruebas)**, según la copia que hayas instalado. En **Ajustes → Privacidad y permisos** puedes conceder **Micrófono** y activar las notificaciones de Pana. Si el canal **Sesión de voz** ya existe, comprueba que también esté activado.
@@ -27,15 +29,16 @@ La compatibilidad con el móvil bloqueado, con la pantalla apagada y con el micr
 
 ### 3. Usar Reloj con el móvil en el bolsillo
 
-En **Ajustes → Alarmas y temporizadores**, elige **Enviar por voz a Reloj (experimental)**. Necesitas una aplicación Reloj compatible. Si falta el asistente, el micrófono, las notificaciones o una aplicación compatible, revisa las indicaciones en ese apartado con la escucha detenida. Para esta modalidad no hace falta conceder a Pana acceso a alarmas exactas. Solo puedes elegir una opción para el segundo plano. **Revisar cada orden** es la opción inicial. Al actualizar, Pana conserva el reloj y el permiso de bloqueo si había un único reloj seleccionado. Si los ajustes anteriores se contradicen, pide revisión y desactiva el permiso de bloqueo.
+En **Ajustes → Alarmas y temporizadores**, activa **Crear en segundo plano** para que Pana envíe directamente los temporizadores y las alarmas con una hora clara. Para hacerlo sin desbloquear, activa también **Permitir también con la pantalla bloqueada**. Las dos opciones vienen desactivadas. El envío directo requiere que Android haya conectado a esta instalación de Pana como asistente y que Reloj acepte órdenes por voz. Al actualizar, se conservan las autorizaciones si ya habías elegido el envío por voz a Reloj.
 
-- **Si prefieres revisar cada orden con el móvil bloqueado**, deja desactivada la opción **Permitir también con la pantalla bloqueada**. En la prueba con Shokz se oyó la señal de revisión. Comprueba la notificación aunque no oigas nada. **Tocar el texto de la notificación confirma el envío a Reloj** si la hora es inequívoca. Para cancelar, pulsa solo **Detener** o deja pasar los 60 segundos sin tocar la notificación.
-- **Si quieres programar sin tocar el móvil**, activa también **Permitir también con la pantalla bloqueada**. Cualquier voz que llegue al micrófono durante la escucha podría crear avisos. Al cambiar de reloj se borra este permiso. Una hora ambigua, como «a las siete», requiere elegir la hora en pantalla.
+- **Si hay dos horas posibles**, como al decir «a las siete», Pana te pregunta por voz aunque uses el modo de tonos. Di «la primera», «la segunda» o «cancela». Si no se aclara la hora por voz, puedes elegirla desde la notificación.
+- **Si el envío directo está desactivado o no está disponible**, Pana indica el motivo. Si Android no ha conectado con Pana, detén la escucha y vuelve a elegir esa misma instalación en **Elegir asistente de Android**. Si ya figura seleccionada, elige **Ninguno** y después vuelve a elegir Pana. Para revisar la orden a mano, desbloquea y toca la notificación en 60 segundos. Si la hora ya es clara, tocar el aviso envía la solicitud. Para descartarla, pulsa **Detener** o deja que caduque.
+- Cualquier voz que llegue al micrófono durante la escucha podría crear avisos. Desactivar el envío en segundo plano también desactiva la autorización con bloqueo.
 
 ### 4. Probar con los Shokz u otros auriculares
 
 1. Empareja los auriculares, habilita **Llamadas** en sus ajustes Bluetooth y desconéctalos. En **Ajustes → Activación**, activa **Activar «Hola Pana» al conectar auriculares de llamadas** y concede **Dispositivos cercanos**. Esta opción inicia una espera sin límite y puede activarse con otros manos libres, incluido el del coche.
-2. Para probar el envío con bloqueo, comprueba los dos interruptores del paso 3. Bloquea el teléfono, apaga la pantalla y conecta los auriculares. Espera unos segundos. Di «Hola Pana», espera la doble señal y di «Temporizador de un minuto». **Esta prueba crea un aviso real.**
+2. Para probar el envío con bloqueo, comprueba las dos casillas del paso 3. Bloquea el teléfono, apaga la pantalla y conecta los auriculares. Espera unos segundos. Di «Hola Pana», espera la doble señal y di «Temporizador de un minuto». **Esta prueba crea un aviso real.**
 3. Si no usas respuestas habladas, **tres tonos** indican que Reloj confirmó la solicitud y **dos tonos** que solo se conoce el envío. Si tienes dudas, revisa Reloj antes de repetir la orden para evitar duplicados.
 4. Desconecta los auriculares. La sesión automática debe terminar y el temporizador debe seguir en Reloj. Comprueba que suena y detenlo. También puedes parar la escucha con **Detener** en la notificación.
 
@@ -43,7 +46,7 @@ Este recorrido de conexión funcionó en GrapheneOS (API 37) con Shokz OpenFit 2
 
 ### 5. Desactivar la integración
 
-Detén la sesión, desactiva el inicio con auriculares y las llamadas por voz, y elige **Revisar cada orden**. En **Elegir asistente de Android** vuelve al asistente anterior o elige **Ninguno**. Si hace falta, cambia la aplicación predeterminada desde los ajustes del sistema. Revisa los avisos pendientes en el reloj que los creó. Detener la escucha no los cancela.
+Detén la sesión y desactiva el inicio con auriculares, las llamadas por voz y **Crear en segundo plano**. En **Elegir asistente de Android** vuelve al asistente anterior o elige **Ninguno**. Si hace falta, cambia la aplicación predeterminada desde los ajustes del sistema. Los avisos se gestionan en Reloj. Detener la escucha no los cancela.
 
 ## Escucha en segundo plano
 
@@ -54,7 +57,7 @@ Detén la sesión, desactiva el inicio con auriculares y las llamadas por voz, y
 
 Con la pantalla desbloqueada, Pana muestra avisos breves tras las órdenes de voz. La notificación de sesión sigue disponible para detener la escucha o abrir la aplicación indicada.
 
-Si Pana reconoce el saludo pero no entiende la orden, emite un tono de error. También lo oirás si se agotan los 12 segundos para hablar. El ruido sin saludo no recibe respuesta. Activa **Leer respuestas, errores y confirmaciones por voz** para escuchar «No he entendido la orden» y distinguir cuándo debes tocar la notificación, cuándo Pana ha programado el aviso y cuándo solo ha enviado una solicitud a Reloj. Si falla la voz local, los avisos ordinarios usan tonos y las llamadas por voz se cancelan. La autorización del tiempo en segundo plano sigue siendo independiente.
+Si Pana reconoce el saludo pero no entiende la orden, emite un tono de error. También lo oirás si se agotan los 12 segundos para hablar. El ruido sin saludo no recibe respuesta. Activa **Leer respuestas, errores y confirmaciones por voz** para oír si Reloj ha confirmado la solicitud, si Pana solo ha podido enviarla o si tienes que revisar la orden. Si falla la voz local, los avisos ordinarios usan tonos y las llamadas por voz se cancelan. La autorización del tiempo en segundo plano sigue siendo independiente.
 
 Mientras Pana espera «Hola Pana», también puedes pulsar **Escuchar una orden** en la app o usar el gesto del asistente, el botón de encendido configurado para ello o el gesto de unos auriculares compatibles. Espera la doble señal y di la orden directamente. Esto también funciona durante la espera automática al conectar auriculares. Se mantienen los ajustes, la repetición y el plazo de la sesión en curso. Los gestos dependen de que Android o el accesorio entreguen la invocación.
 
@@ -83,9 +86,7 @@ Para comprobar la entrada en **Híbrido**, inicia una orden directa desde cada c
 
 - **Tiempo** requiere su propia autorización. La consulta puede salir por el altavoz. Una voz marcada como local por el motor puede necesitar una descarga previa.
 - **Abrir aplicaciones, revisar chats o preparar el marcador** requiere desbloquear y tocar la notificación de sesión en 60 segundos. Para WhatsApp y Telegram se confirma el chat en Pana. Cuando se abre el marcador, revisa el número y pulsa **Llamar**. Desbloquear por sí solo no ejecuta nada. Las llamadas telefónicas con confirmación por voz tienen su propia opción.
-- **Alarmas y temporizadores** usan la app Reloj por defecto. Con Pana visible se envía la orden directamente. En segundo plano, si no has activado ningún modo manos libres, desbloquea y toca la notificación en 60 segundos. Pana pide a Reloj que programe sin mostrar otra pantalla, pero depende de la app instalada. El aviso de envío no garantiza que Reloj haya aceptado la orden. Para el envío manos libres a Reloj sigue el paso 3 del manual. Si prefieres que Pana gestione los avisos, elige **Usar el reloj de Pana**, concede acceso a alarmas exactas y habilita las notificaciones con sonido. Para usarlos con bloqueo marca **Permitir también con la pantalla bloqueada**. Si aparece **Permitir alarmas exactas**, toca el botón y concede el acceso en Android. Al volver comprueba que aparece **Reloj de Pana disponible**. Si faltan permisos, la hora es ambigua o la programación falla, toca la notificación para continuar con Reloj. No se crea una alarma automáticamente al abrir la app.
-- **Avisos pendientes de Pana**. Puedes tener hasta ocho. Cambiar de opción no traslada ni cancela los avisos existentes. Aunque elijas otro reloj, conserva los permisos de Pana hasta que sus avisos suenen o los canceles. Cancela desde Ajustes o la notificación. Al vencer se solicita sonido durante un máximo de un minuto. Pulsa **Detener** para silenciarlo. Comprueba volumen de alarmas, canales de notificación, No molestar y restricciones de batería. Android puede demorar temporizadores en reposo. Revocar alarmas exactas puede anular los avisos. Revisa los pendientes al restablecer el permiso.
-- Las alarmas conservan el instante programado si cambias de zona horaria. Los temporizadores usan tiempo transcurrido. Al reiniciar, Pana recupera los pendientes usando el reloj del sistema y descarta avisos que vencieron hace más de cinco minutos. Solo guarda identificadores y plazos en el almacenamiento protegido del dispositivo disponible antes de desbloquear. Detener la escucha no cancela los avisos.
+- **Alarmas y temporizadores** se gestionan en la aplicación Reloj del dispositivo. Con Pana visible y el móvil desbloqueado, Pana envía la orden directamente. Cuando haga falta revisarla en segundo plano, desbloquea el móvil y toca la notificación en un plazo de 60 segundos. Pana pide a Reloj que programe sin mostrar otra pantalla, pero depende de la app instalada. El aviso de envío no garantiza que Reloj haya aceptado la orden. Para el envío manos libres, sigue el paso 3 del manual.
 
 ### Llamadas telefónicas con confirmación por voz
 
@@ -99,7 +100,7 @@ Por defecto, enviar la llamada termina la sesión. Para recuperar la escucha, ac
 
 ## Pruebas por orden
 
-Para alarmas puedes decir «despiértame a las seis de la tarde», «pon una alarma para las dieciocho treinta», «a las siete menos cuarto de la mañana» o «despiértame a medianoche». Con horas ambiguas Pana ofrece las dos posibilidades en pantalla. El formato escrito 06:00 es inequívoco.
+Para alarmas puedes decir «despiértame a las seis de la tarde», «pon una alarma para las dieciocho treinta», «a las siete menos cuarto de la mañana» o «despiértame a medianoche». Con horas ambiguas Pana ofrece las dos posibilidades en pantalla o, si está autorizado el envío en segundo plano, por voz. El formato escrito 06:00 es inequívoco.
 
 Prueba primero por texto, luego con el botón y por último con «Hola Pana». Mantén Pana visible y el teléfono desbloqueado salvo para la prueba de segundo plano.
 
@@ -113,7 +114,7 @@ Prueba primero por texto, luego con el botón y por último con «Hola Pana». M
 | Llama a Ana por WhatsApp | Confirma el número internacional y comprueba el chat en la app oficial. |
 | Llama a mamá por Telegram | Configura antes el alias y usuario sin @ en Ajustes. Se abre el chat tras confirmar. |
 
-Prueba también «hola», «hola para» y una orden sin saludo durante la espera. No deberían activar el asistente. Con otra app abierta prueba primero la previsión con lectura autorizada y después una sesión nueva con un temporizador. Con **Revisar cada orden** verifica que la orden caduque al ignorar la notificación. Con el reloj propio, prueba un temporizador corto y cancélalo.
+Prueba también «hola», «hola para» y una orden sin saludo durante la espera. No deberían activar el asistente. Con otra app abierta, prueba la previsión con lectura autorizada. Prueba después «temporizador de un minuto» y «alarma a las siete de la mañana», primero con otra app abierta y luego con el móvil bloqueado y las dos autorizaciones activadas: comprueba que Reloj recibe un único aviso por orden sin tocar la notificación. Repite con «alarma a las siete»: con las respuestas habladas desactivadas, prueba elegir por voz, decir «cancela» o guardar silencio. Comprueba que solo se crea un aviso si eliges una hora. Con **Crear en segundo plano** desactivado, comprueba que la orden caduca al ignorar la notificación.
 
 La agenda se consulta por palabras completas del nombre visible, sin distinguir tildes. El alias local es opcional y tiene prioridad para el canal configurado. Los nombres extranjeros pueden fallar. Si Android envía la acción ASSIST a la pantalla principal en vez de invocar el servicio de asistente, se abre Pana y debes iniciar la escucha manualmente.
 

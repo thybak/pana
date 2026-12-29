@@ -117,19 +117,22 @@ initialization and playback. Keep settings diagnostics idle during capture.
 
 - CommandDispatcher coordinates the effects of each turn. ExecutionPolicy routes
   commands to weather, foreground execution, Clock, voice call confirmation, user
-  review or rejection. ExternalActions builds system intents.
+  review or rejection. ClockCoordinator separates consent, assistant connectivity,
+  handler compatibility and ambiguity. ExternalActions builds system intents.
   Review holds one short-lived request in memory. An immutable notification
   intent carries a random identifier. Never trust launcher command extras.
   Wait for permission, lookup, dialogs and speech before capturing another turn.
-- Keep `ACCEPT_NEW_INTERNAL_ALERTS` enabled; 2E is accepted and retiring the
-  internal provider is a separate transition.
-  This switch must never gate existing alerts. BackgroundClock and ClockReceiver handle exact alarms, elapsed timers,
-  notification channels, cancellation and boot recovery. ClockDeadline is pure
-  Kotlin. Only opaque IDs and deadlines belong in device-protected storage.
-  A fallback to the external clock must still require user interaction.
-- ListeningTest, PolicyTest and ClockDeadlineTest cover time budgets, routes,
-  daylight saving transitions and timer recovery. Check real sound, Doze,
-  permission loss and reboot separately on a test device.
+- The device's Clock app owns alarm and timer scheduling. Background voice
+  dispatch requires explicit consent and a compatible handler; lock-screen
+  dispatch requires separate consent. Recheck both before launch. Authorized
+  ambiguous alarms use the same audio lease and model for a fresh final answer
+  within the session deadline, even in tone mode. Unresolved choices can use
+  manual review; explicit cancellation discards the request. Offer manual
+  submission only if nothing was sent. Never retry a possible submission.
+- `RetiredClockCleanup` only cancels legacy operations and removes the old clock's
+  storage and channels on APK replacement. The old internal alerts are not migrated.
+- `ListeningTest`, `PolicyTest` and `ClockRequestTest` cover time budgets, routes
+  and callback handling. Verify dispatch and actual alerts in the target Clock app.
 - `VoiceCallCoordinator` requires a single resolved telephone destination and a
   fresh, exact final answer within the shared session budget. Use the existing
   audio lease and model, start the confirmation mic after Spanish TTS ends,

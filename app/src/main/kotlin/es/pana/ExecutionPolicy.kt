@@ -2,7 +2,7 @@ package es.pana
 
 import es.pana.Command.Kind
 
-internal enum class Route { REJECT, WEATHER, VISIBLE, NATIVE_CLOCK, VOICE_CLOCK, REVIEW, VOICE_CALL }
+internal enum class Route { REJECT, WEATHER, VISIBLE, VOICE_CLOCK, REVIEW, VOICE_CALL }
 
 internal data class CallConsent(val enabled: Boolean = false, val locked: Boolean = false) {
     fun restrictTo(current: CallConsent): CallConsent {
@@ -14,14 +14,16 @@ internal data class CallConsent(val enabled: Boolean = false, val locked: Boolea
 }
 
 internal data class ClockConsent(
-    val native: Boolean = false,
     val voice: Boolean = false,
     val locked: Boolean = false,
 ) {
+    fun allows(locked: Boolean) = voice && (!locked || this.locked)
+
     // A settings change may revoke consent during a session, never expand it.
-    fun restrictTo(current: ClockConsent) =
-        if (native != current.native || voice != current.voice) ClockConsent()
-        else copy(locked = locked && current.locked)
+    fun restrictTo(current: ClockConsent): ClockConsent {
+        val allowed = voice && current.voice
+        return ClockConsent(allowed, allowed && locked && current.locked)
+    }
 }
 
 internal val Command.isClock get() = kind == Kind.ALARM || kind == Kind.TIMER
@@ -31,8 +33,6 @@ internal fun Command.route(
     visible: Boolean,
     allowWeather: Boolean,
     clock: ClockConsent = ClockConsent(),
-    assistantReady: Boolean = false,
-    handlerAvailable: Boolean = false,
     calls: CallConsent = CallConsent(),
     canCall: Boolean = false,
 ): Route = when {
@@ -42,10 +42,7 @@ internal fun Command.route(
     kind == Kind.WEATHER -> if ((visible && !locked) || allowWeather) Route.WEATHER else Route.REJECT
     visible && !locked -> Route.VISIBLE
     kind == Kind.CALL && channel == "telefono" && calls.allows(locked, canCall) -> Route.VOICE_CALL
-    !isClock || alternative != null || clock.native == clock.voice -> Route.REVIEW
-    locked && !clock.locked -> Route.REVIEW
-    clock.native -> Route.NATIVE_CLOCK
-    assistantReady && handlerAvailable -> Route.VOICE_CLOCK
+    isClock && clock.allows(locked) -> Route.VOICE_CLOCK
     else -> Route.REVIEW
 }
 

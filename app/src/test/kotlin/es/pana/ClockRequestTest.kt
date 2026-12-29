@@ -10,7 +10,10 @@ class ClockRequestTest {
     private var finishes = 0
     private fun request() = ClockRequest("clock") { now }
     private fun ClockRequest.show(id: String, allowed: Boolean = true) {
-        if (claim(id) { finishes++ }) launchIfAllowed({ allowed }) { launches++ }
+        if (claim(id) { finishes++ }) launchIfAllowed({ allowed }) {
+            launches++
+            true
+        }
     }
 
     @Test fun taskFinishDoesNotMaskConfirmation() = runBlocking {
@@ -100,12 +103,30 @@ class ClockRequestTest {
         assertEquals(1, finishes)
     }
 
-    @Test fun failedLaunchReleasesSession() = runBlocking {
+    @Test fun rejectedLaunchCanUseManualReview() = runBlocking {
         val request = request()
         assertEquals(ClockReply.UNAVAILABLE, request.run {
             assertTrue(request.claim(it) { finishes++ })
-            request.launchIfAllowed({ true }) { throw SecurityException() }
+            request.launchIfAllowed({ true }) { false }
         })
         assertEquals(1, finishes)
+    }
+
+    @Test fun unexpectedLaunchFailureCannotUseManualReview() = runBlocking {
+        val request = request()
+        assertEquals(ClockReply.UNKNOWN, request.run {
+            assertTrue(request.claim(it) { finishes++ })
+            request.launchIfAllowed({ true }) { throw IllegalStateException() }
+        })
+        assertEquals(1, finishes)
+    }
+
+    @Test fun queuedLaunchCannotOutliveTheListeningSession() = runBlocking {
+        val request = ClockRequest("clock", launchDeadline = 900) { now }
+        assertEquals(ClockReply.UNAVAILABLE, request.run {
+            now = 900
+            request.show(it)
+        })
+        assertEquals(0, launches)
     }
 }

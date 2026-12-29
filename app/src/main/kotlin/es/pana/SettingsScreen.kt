@@ -47,7 +47,8 @@ internal fun SettingsScreen(
             SettingsLink(SettingsPage.AUDIO, options.microphone.title, open)
             SettingsLink(SettingsPage.SPEECH,
                 if (options.feedback) "Respuestas por voz activadas" else "Voz local y señales sonoras", open)
-            SettingsLink(SettingsPage.CLOCK, options.provider.title, open)
+            SettingsLink(SettingsPage.CLOCK,
+                if (options.voiceClock) "Envío a Reloj en segundo plano activado" else "Revisión manual en segundo plano", open)
             SettingsLink(SettingsPage.CALLS, "Confirmación por voz, agenda y alias", open)
             SettingsLink(SettingsPage.PRIVACY, "Micrófono, notificaciones y tiempo en segundo plano", open)
             SettingsLink(SettingsPage.ADVANCED, "Consumo y reconocimiento del saludo", open)
@@ -158,30 +159,19 @@ private fun AudioSettings(options: ListeningOptions, change: (ListeningOptions) 
 
 @Composable
 private fun ClockOptions(options: ListeningOptions, change: (ListeningOptions) -> Unit, active: Boolean) {
-    Text("Con Pana visible y el móvil desbloqueado se usa Reloj. En segundo plano elige una opción.")
-    Column(Modifier.selectableGroup()) {
-        for (provider in ClockProvider.entries) {
-            if (provider == ClockProvider.INTERNAL && !ACCEPT_NEW_INTERNAL_ALERTS) continue
-            val selected = provider == options.provider
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .selectable(selected, role = Role.RadioButton) { change(options.select(provider)) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected, onClick = null)
-                Text(provider.title, Modifier.padding(start = 12.dp))
-            }
-        }
+    Text("Pana envía las alarmas y los temporizadores a la aplicación Reloj del dispositivo.")
+    Option("Crear en segundo plano", options.voiceClock) {
+        change(options.withVoiceClock(it))
     }
-    if (options.provider != ClockProvider.REVIEW) {
+    if (options.voiceClock) {
+        Text("Las órdenes inequívocas se envían directamente si Android ha conectado a Pana como asistente y Reloj es compatible.")
         Text("Cualquier voz podría crear avisos durante la escucha.")
         Option("Permitir también con la pantalla bloqueada", options.lockedClock) {
             change(options.copy(lockedClock = it))
         }
+        if (!active) ClockDiagnostics()
     }
-    if (options.provider == ClockProvider.EXTERNAL && !active) ClockDiagnostics()
-    Text("Si hace falta revisar la orden, desbloquea y toca la notificación en 60 segundos.")
-    ClockSettings(options.provider == ClockProvider.INTERNAL)
+    Text("Si hay dos horas posibles, Pana te preguntará por voz. Si hace falta revisar la orden, desbloquea y toca la notificación en 60 segundos.")
 }
 
 @Composable

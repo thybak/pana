@@ -3,6 +3,7 @@ package es.pana
 import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -26,8 +27,9 @@ class PanaAssistant : VoiceInteractionService() {
         val consent: ClockConsent,
         val target: ComponentName,
         val label: String?,
+        launchDeadline: Long,
     ) {
-        val exchange = ClockRequest(target.packageName, SystemClock::elapsedRealtime)
+        val exchange = ClockRequest(target.packageName, launchDeadline, SystemClock::elapsedRealtime)
     }
 
     internal var pending: Request? = null
@@ -72,9 +74,10 @@ class PanaAssistant : VoiceInteractionService() {
         consent: ClockConsent,
         target: ComponentName,
         label: String? = null,
+        launchDeadline: Long = Long.MAX_VALUE,
     ): ClockReply {
         if (!readyForClock()) return ClockReply.UNAVAILABLE
-        val request = Request(command, consent, target, label)
+        val request = Request(command, consent, target, label, launchDeadline)
         pending = request
         try {
             return request.exchange.run { token ->
@@ -151,9 +154,13 @@ internal class PanaSession(context: Context) : VoiceInteractionSession(context) 
         runCatching { finish() }
     }
 
+    override fun onPrepareShow(args: Bundle?, showFlags: Int) {
+        super.onPrepareShow(args, showFlags)
+        setUiEnabled(false)
+    }
+
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
-        setUiEnabled(false)
         if (closed || current != null) return
         val assistant = Sessions.assistant
         val token = args?.getString(TOKEN)
@@ -171,15 +178,21 @@ internal class PanaSession(context: Context) : VoiceInteractionSession(context) 
         current = exchange
         var intent: Intent? = null
         exchange.launchIfAllowed({
-            intent = context.voiceClockIntent(request.command)
+            intent = context.voiceClockIntent(request.command, request.target)
             request.label?.let { intent?.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, it) }
             val clock = request.consent.restrictTo(ListeningOptions.load(context).clockConsent)
-            intent?.component == request.target && Sessions.assistant === assistant &&
-                request.command.route(
-                    locked = context.blocked(), visible = Sessions.foreground.current != null, allowWeather = false,
-                    clock = clock, assistantReady = context.assistantActive(), handlerAvailable = true,
-                ) == Route.VOICE_CLOCK
-        }) { startVoiceActivity(checkNotNull(intent)) }
+            intent != null && Sessions.assistant === assistant && context.assistantActive() &&
+                clock.allows(context.blocked())
+        }) {
+            try {
+                startVoiceActivity(checkNotNull(intent))
+                true
+            } catch (_: ActivityNotFoundException) {
+                false
+            } catch (_: SecurityException) {
+                false
+            }
+        }
     }
 
     override fun onRequestCompleteVoice(request: CompleteVoiceRequest) {

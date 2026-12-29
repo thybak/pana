@@ -8,11 +8,12 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 
-internal enum class ClockReply { UNAVAILABLE, SENT, COMPLETE, ABORTED }
+internal enum class ClockReply { UNAVAILABLE, SENT, COMPLETE, ABORTED, UNKNOWN }
 
 // Main-thread confined. Each Android session can claim at most one request for its lifetime.
 internal class ClockRequest(
     private val targetPackage: String,
+    private val launchDeadline: Long = Long.MAX_VALUE,
     private val now: () -> Long,
 ) {
     val token = UUID.randomUUID().toString()
@@ -21,6 +22,7 @@ internal class ClockRequest(
     private var callerJob: Job? = null
     private var release: (() -> Unit)? = null
     private var launched = false
+    private var attemptingLaunch = false
 
     suspend fun run(show: (String) -> Unit): ClockReply {
         try {
@@ -47,15 +49,18 @@ internal class ClockRequest(
         return true
     }
 
-    fun launchIfAllowed(allowed: () -> Boolean, launch: () -> Unit) {
-        if (release == null || launched || !result.isActive) return
+    fun launchIfAllowed(allowed: () -> Boolean, launch: () -> Boolean) {
+        if (release == null || launched || attemptingLaunch || !result.isActive) return
         try {
-            if (now() >= deadline || !allowed() || now() >= deadline || callerJob?.isActive != true || !result.isActive) {
+            val limit = minOf(deadline, launchDeadline)
+            if (now() >= limit || !allowed() || now() >= limit || callerJob?.isActive != true || !result.isActive) {
                 end()
                 return
             }
-            launch()
-            launched = true
+            attemptingLaunch = true
+            launched = launch()
+            attemptingLaunch = false
+            if (!launched) end()
         } catch (cancelled: CancellationException) {
             result.cancel(cancelled)
             throw cancelled
@@ -75,6 +80,10 @@ internal class ClockRequest(
         if (now() >= deadline) end()
     }
 
-    private fun fallback() = if (launched) ClockReply.SENT else ClockReply.UNAVAILABLE
+    private fun fallback() = when {
+        launched -> ClockReply.SENT
+        attemptingLaunch -> ClockReply.UNKNOWN
+        else -> ClockReply.UNAVAILABLE
+    }
     fun end() { result.complete(fallback()) }
 }

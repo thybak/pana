@@ -28,14 +28,17 @@ internal fun AssistantSettings() {
     if (active && (!microphone || !notifications)) {
         Text("Antes de escuchar una orden, revisa el micrófono y las notificaciones en Privacidad y permisos.")
     }
-    AndroidSettingsButton(
-        "Elegir asistente de Android",
-        Intent(Settings.ACTION_VOICE_INPUT_SETTINGS),
-        Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
-        Intent(Settings.ACTION_SETTINGS),
-    )
+    ChooseAssistantButton()
     if (!active) Text("Si no aparece el selector, busca «asistente digital» en los ajustes de Android.")
 }
+
+@Composable
+private fun ChooseAssistantButton() = AndroidSettingsButton(
+    "Elegir asistente de Android",
+    Intent(Settings.ACTION_VOICE_INPUT_SETTINGS),
+    Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+    Intent(Settings.ACTION_SETTINGS),
+)
 
 @Composable
 internal fun ButtonSettings(page: SettingsPage, listening: Boolean) {
@@ -167,17 +170,21 @@ private fun <T> onResumeValue(read: () -> T): T {
 @Composable
 internal fun ClockDiagnostics() {
     val context = LocalContext.current
+    val assistantIssue = onResumeValue { assistantClockIssue(context) }
     val issues = onResumeValue {
         buildList {
-            if (!context.assistantActive()) add("En Activación, elige Pana como asistente de Android.")
             if (!context.hasAssistantMicrophone()) add("Concede el micrófono en Privacidad y permisos.")
             if (!context.hasVoiceNotifications()) add("Activa el canal «Sesión de voz» en Privacidad y permisos.")
             for ((kind, name) in listOf(Command.Kind.ALARM to "alarmas", Command.Kind.TIMER to "temporizadores")) {
-                if (context.voiceClockIntent(Command(kind, number = 60)) == null) {
+                if (context.voiceClockTarget(Command(kind)) == null) {
                     add("No hay Reloj compatible por voz para $name. Instala uno compatible o elige revisar cada orden.")
                 }
             }
         }
+    }
+    if (assistantIssue != null) {
+        Text(assistantIssue.trim())
+        ChooseAssistantButton()
     }
     for (issue in issues) Text(issue)
 }

@@ -40,22 +40,15 @@ internal class CommandDispatcher(
     private val releaseRoute: () -> Unit,
     private val phone: PhoneCalls,
     private val calls: VoiceCallCoordinator,
+    private val clock: ClockCoordinator,
 ) {
     private fun callConsent() = options.callConsent.restrictTo(ListeningOptions.load(context).callConsent)
 
     suspend fun dispatch(command: Command): TurnOutcome {
         status("Procesando la orden…", 0)
         val activity = Sessions.foreground.current
-        val clock = if (command.isClock) {
-            options.clockConsent.restrictTo(ListeningOptions.load(context).clockConsent)
-        } else ClockConsent()
         val locked = context.blocked()
-        val assistant = Sessions.assistant?.takeIf {
-            clock.voice && (locked || activity == null) && it.readyForClock()
-        }
-        val target = assistant?.let { context.voiceClockIntent(command)?.component }
-        return when (command.route(locked, activity != null, options.weather, clock,
-            assistantReady = assistant != null, handlerAvailable = target != null,
+        return when (command.route(locked, activity != null, options.weather, options.clockConsent,
             calls = if (command.kind == Command.Kind.CALL && options.voiceCalls) callConsent() else CallConsent(),
             canCall = command.kind == Command.Kind.CALL && options.voiceCalls && phone.permitted())) {
             Route.REJECT -> TurnOutcome(if (command.kind == Command.Kind.WEATHER) {
@@ -65,17 +58,9 @@ internal class CommandDispatcher(
                 if (!command.isClock || command.alternative != null) releaseRoute()
                 checkNotNull(activity).executeTurn(command, options.feedback)
             }
-            Route.NATIVE_CLOCK -> BackgroundClock.schedule(context, command)?.let {
-                TurnOutcome(it, Cue.SCHEDULED)
-            } ?: review(command, "No se pudo programar en Pana. ")
-            Route.REVIEW -> review(command)
+            Route.REVIEW -> if (command.isClock) clock.reviewConsent(command, ::review) else review(command)
             Route.VOICE_CALL -> calls.call(command) { reason -> review(command, reason) }
-            Route.VOICE_CLOCK -> when (checkNotNull(assistant).send(command, clock, checkNotNull(target))) {
-                ClockReply.UNAVAILABLE -> review(command, "Reloj no está disponible por voz. ")
-                ClockReply.SENT -> TurnOutcome("Solicitud enviada a Reloj.", Cue.SENT)
-                ClockReply.COMPLETE -> TurnOutcome("Reloj ha confirmado la solicitud.", Cue.SCHEDULED)
-                ClockReply.ABORTED -> TurnOutcome("Reloj no completó la solicitud.", Cue.ERROR)
-            }
+            Route.VOICE_CLOCK -> clock.schedule(command, ::review)
             Route.WEATHER -> {
                 status("Consultando el tiempo…", 0)
                 val answer = withContext(Dispatchers.IO) { Weather.forecast(command.value) }
@@ -89,7 +74,7 @@ internal class CommandDispatcher(
         val request = Review(command)
         Review.current = request
         val activity = try {
-            status("Toca para ${command.reviewAction()}", request.expires)
+            status(reason + "Toca para ${command.reviewAction()}", request.expires)
             withReviewPrompt({
                 present(TurnOutcome(reason + command.reviewPrompt(context.blocked()), Cue.REVIEW))
             }, releaseRoute) {

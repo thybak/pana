@@ -31,15 +31,16 @@ internal class VoiceSession(wake: Boolean, var deadline: Long, private val end: 
         return true
     }
 
-    fun accept(text: String, keyword: String, now: Long): Command? {
+    fun accept(text: String, wakeMatched: Boolean, now: Long): Command? {
         if (now >= deadline) return if (waiting) null else Command.INVALID
         if (!waiting) return if (text.isBlank()) null else Command.parse(text)
-        val direct = Command.parse(text, wake = true)
+        val wakeText = Command.wakeInput(text)
+        val direct = Command.parse(wakeText, wake = true)
         if (direct != Command.INVALID) return direct
-        val phrase = Command.clean(text)
+        val phrase = Command.clean(wakeText)
         if (phrase.startsWith("hola pana ")) return Command.INVALID
         if (phrase != "hola pana") {
-            if (keyword != "hola pana") return null
+            if (!wakeMatched) return null
             // Free dictation can omit "pana". Reject conflicting words like "hola para".
             if (phrase.startsWith("hola ")) {
                 return Command.parse(text.substringAfter(' ')).takeUnless { it == Command.INVALID }

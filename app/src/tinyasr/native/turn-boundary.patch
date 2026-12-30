@@ -1,0 +1,34 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -135,2 +135,4 @@
+     Eou { at: f32, p: f32 },
++    /// Pana: the live decoder closed a turn, after committing its remaining words.
++    TurnBoundary { complete: bool },
+ }
+--- a/src/session.rs
++++ b/src/session.rs
+@@ -592,9 +592,11 @@
+                 self.eou = false;
+                 if end {
+                     self.end_sentence();
++                    self.ev.push(Event::TurnBoundary { complete: true });
+                 }
+             } else if q == if head { 75 } else { 40 } {
+                 self.end_sentence();
++                self.ev.push(Event::TurnBoundary { complete: false });
+             }
+             self.quiet = q - 1;
+         }
+--- a/src/ffi.rs
++++ b/src/ffi.rs
+@@ -181,6 +181,10 @@
+                 o.push_str(",\"p\":");
+                 push_fixed(&mut o, *p, 3);
+                 o.push('}');
++            }
++            Event::TurnBoundary { complete } => {
++                o.push_str(if *complete { "{\"type\":\"turn_boundary\",\"complete\":true}" }
++                    else { "{\"type\":\"turn_boundary\",\"complete\":false}" });
+             }
+         }
+     }

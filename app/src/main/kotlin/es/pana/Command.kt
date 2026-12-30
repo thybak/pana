@@ -15,6 +15,7 @@ internal data class Command(
     companion object {
         val INVALID = Command(Kind.INVALID)
         private const val PREFIX = "hola pana "
+        private val punctuatedGreeting = Regex("^hola,? pana(?=$|[ ,.:!?])", RegexOption.IGNORE_CASE)
         private val marks = Regex("\\p{M}")
         private val punctuation = Regex("[¿?¡!,.]+$|^[¿¡]+")
         private val spaces = Regex("\\s+")
@@ -45,6 +46,15 @@ internal data class Command(
 
         fun clean(raw: String) = Normalizer.normalize(raw.lowercase(), Normalizer.Form.NFD)
             .replace(marks, "").replace(punctuation, "").trim { it <= ' ' }.replace(spaces, " ")
+
+        // Strip punctuation at the exact wake phrase boundary, without rewriting the command.
+        internal fun wakeInput(raw: String): String {
+            val phrase = raw.trim().replace(spaces, " ")
+            val greeting = punctuatedGreeting.find(phrase) ?: return phrase
+            val suffix = phrase.substring(greeting.range.last + 1).trimStart()
+            if (suffix.startsWith("..")) return phrase
+            return PREFIX + suffix.dropWhile { it in " ,.:!?¿¡" }
+        }
 
         fun parseNumber(s: String) = if (digits.matches(s)) s.toInt() else numbers[s] ?: -1
 

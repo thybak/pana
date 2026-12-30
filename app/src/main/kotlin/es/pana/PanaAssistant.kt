@@ -20,7 +20,7 @@ internal fun Context.assistantActive() = VoiceInteractionService.isActiveService
     this, ComponentName(this, PanaAssistant::class.java)
 )
 
-// Keep the system binding lightweight. Only the current audio owner loads Vosk.
+// Keep the system binding lightweight. Only the current audio owner loads a recognition model.
 class PanaAssistant : VoiceInteractionService() {
     internal class Request(
         val command: Command,

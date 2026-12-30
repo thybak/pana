@@ -8,8 +8,11 @@ internal class CallConfirmation(start: Long, sessionEnd: Long) {
     fun accept(text: String?, now: Long): Boolean {
         if (answered) return false
         answered = true
-        return now < deadline && text != null &&
-            Command.clean(text.replace(',', ' ')) in setOf("si llama", "confirmo", "si llamar")
+        val answer = text?.trim() ?: return false
+        if (now >= deadline || '?' in answer || '¿' in answer || answer.endsWith("..") || answer.endsWith('…')) {
+            return false
+        }
+        return Command.clean(answer.replace(',', ' ')) in setOf("si llama", "confirmo", "si llamar")
     }
 }
 

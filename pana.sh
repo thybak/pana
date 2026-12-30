@@ -11,7 +11,7 @@ if [[ ${1:-} != --inside ]]; then
     if ! podman container exists "$box"; then
         podman info >/dev/null
         distrobox create --yes --name "$box" --image docker.io/library/debian:bookworm \
-            --additional-packages "openjdk-17-jdk-headless ca-certificates curl unzip libstdc++6 zlib1g libusb-1.0-0" \
+            --additional-packages "openjdk-17-jdk-headless ca-certificates curl unzip libstdc++6 zlib1g libusb-1.0-0 patch" \
             --additional-flags "--label es.pana.android=1"
     fi
     if [[ $(podman inspect --type container --format '{{ index .Config.Labels "es.pana.android" }}' "$box") != 1 ]]; then
@@ -58,12 +58,23 @@ case "$action" in
     adb) adb "$@"; exit ;;
     aapt2) "$ANDROID_HOME/build-tools/36.0.0/aapt2" "$@"; exit ;;
 esac
-bash model.sh
+# Match Gradle's last command-line property. Gradle validates the value.
+engine=${ORG_GRADLE_PROJECT_panaSpeechEngine:-vosk}
+for arg in "$@"; do
+    case "$arg" in
+        -PpanaSpeechEngine=*) engine=${arg#*=} ;;
+    esac
+done
+gradle_options=()
+case "$engine" in
+    vosk) bash model.sh ;;
+    tinyasr) gradle_options=(--project-cache-dir "$PWD/.gradle/tinyasr") ;;
+esac
 case "$action" in
-    check) gradle :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --continue --stacktrace ;;
-    test) gradle :app:testDebugUnitTest ;;
-    build) gradle :app:assembleDebug ;;
-    lint) gradle :app:lintDebug ;;
-    gradle) gradle "$@" ;;
+    check) gradle "${gradle_options[@]}" :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --continue --stacktrace "$@" ;;
+    test) gradle "${gradle_options[@]}" :app:testDebugUnitTest "$@" ;;
+    build) gradle "${gradle_options[@]}" :app:assembleDebug "$@" ;;
+    lint) gradle "${gradle_options[@]}" :app:lintDebug "$@" ;;
+    gradle) gradle "${gradle_options[@]}" "$@" ;;
     *) exit 2 ;;
 esac

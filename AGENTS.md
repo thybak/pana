@@ -28,7 +28,8 @@ directory; keep private GitHub setup notes in `work/RELEASING.md`.
 - Check `gradle/libs.versions.toml` for tool and library versions. Android Gradle
   Plugin supplies Kotlin. Keep the Compose compiler plugin aligned with it.
 - `app/build.gradle.kts` defines SDK levels (31 minimum, 36 target and compile),
-  ARM64 and x86_64 support, and Vosk asset preparation. The namespace is
+  ARM64 and x86_64 support, and recognition asset preparation. Vosk is the
+  default; `-PpanaSpeechEngine=tinyasr` selects the experimental build. The namespace is
   `es.pana` and the installed application ID is `es.pana.local`.
 - `app/src/main/AndroidManifest.xml` declares the launcher and ASSIST activity,
   system-bound voice interaction service and session service, private microphone
@@ -52,8 +53,13 @@ logical boundaries within a single package.
   lock and session loop. `PanaAssistant.kt` implements `VoiceInteractionService`
   and its sessions so Android can select Pana as the default digital assistant
   and invoke it, including from the lock screen where supported.
-- **Adapters** — `Capture.kt` manages Android audio routing, AudioRecord and
-  offline Vosk recognition at 16 kHz. Wake mode adds a constrained recognizer unless the user selects single-decoder mode.
+- **Adapters** — `Capture.kt` manages Android audio routing and AudioRecord,
+  feeding mono PCM16 at 16 kHz into `RecognitionEngine`. The selected source set
+  provides `createSpeechEngine` for Listen and LocalRecognition. Vosk can supply
+  constrained wake evidence at the free decoder's utterance boundary. TinyASR
+  uses free Spanish recognition and a live, model-confirmed boundary exposed
+  by `app/src/tinyasr/native/turn-boundary.patch`. Predictions, committed words
+  alone and silence-only fallback never finalize a command.
   `Weather.kt` geocodes a place and formats Open-Meteo data in local time at
   the destination. `ContactResolver.kt` shares agenda lookup between the activity
   and voice calls. `PhoneCalls.kt` submits ordinary calls to Android Telecom.
@@ -85,12 +91,18 @@ Run from the repository root. See README.md for Distrobox setup and device check
   `bash test.sh` runs only the pure Kotlin checks with a local Kotlin compiler.
   Update its source list if extracting dependencies from those files.
 - `bash pana.sh check` runs tests, debug assembly and Android lint. Keep generated
-  outputs and downloaded models out of source changes.
+  outputs and downloaded models out of source changes. Pass
+  `-PpanaSpeechEngine=tinyasr` to validate the experimental build separately.
 - `python3 -B -m unittest discover -s .agents/tests` (Python 3.11+) tests the
   release and deployment helpers without remote publication or a phone.
 - For voice changes, verify both listening modes on a device, including lock,
   background, cancellation, Bluetooth loss and missing speech data. Check
   alarms in the target clock app. JVM tests cannot verify audio or intent handling.
+- `RecognitionReplay.kt` feeds raw 16 kHz mono signed PCM16 little-endian into
+  a recognition stream in the same 100 ms chunks as live capture by default.
+  Include trailing silence to exercise live endpointing. Keep personal clips
+  out of Git. JVM tests do not run the native engines; the Android replay
+  runner measures the selected engine without dispatching actions (see README).
 
 ## Time parsing
 
@@ -109,8 +121,10 @@ the original session deadline and options. LocalRecognition only returns transcr
 Assistant selection is separate from call authorization:
 `CALL_PHONE` is granted from visible settings, and Telecom does not require the dialer role.
 ClockRequest owns a single callback window. Task finish alone never confirms a request. A cancellable session serializes turns on a single audio dispatcher.
-Capture owns one Vosk model per session and releases the microphone before
-dispatch. SpanishSpeech uses Android TTS on the main dispatcher with bounded
+Capture owns one engine per session and releases the microphone before dispatch.
+Open a fresh stream for a new microphone capture, including explicit activation
+and confirmations. Only deliver final utterances from the current capture.
+SpanishSpeech uses Android TTS on the main dispatcher with bounded
 initialization and playback. Keep settings diagnostics idle during capture.
 
 ## Background execution

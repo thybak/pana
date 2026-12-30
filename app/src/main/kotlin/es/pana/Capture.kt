@@ -11,12 +11,8 @@ import android.media.*
 import android.os.Build
 import android.os.SystemClock
 import kotlinx.coroutines.delay
-import org.json.JSONObject
-import org.vosk.Model
-import org.vosk.Recognizer
-import org.vosk.android.StorageService
 
-private const val RATE = 16_000
+private const val RATE = RECOGNITION_SAMPLE_RATE
 private const val MONO = AudioFormat.CHANNEL_IN_MONO
 private const val PCM = AudioFormat.ENCODING_PCM_16BIT
 
@@ -31,13 +27,13 @@ internal const val NEARBY_DEVICES_REQUIRED = "Abre Pana y concede el permiso de 
 
 internal class Capture(
     private val context: Context,
+    openEngine: () -> RecognitionEngine,
     private val cancelled: () -> Boolean,
     private val status: suspend (String, Long, ListeningCue?, WakeActivation?) -> Unit,
     private val transcript: ((String) -> Unit)? = null,
 ) : AutoCloseable {
-    private val model = Model(StorageService.sync(context, "vosk-model-small-es-0.42", "models"))
-
     private val audio = checkNotNull(context.getSystemService(AudioManager::class.java))
+    private val engine = openEngine()
     private var routing = false
     private var headsetId: Int? = null
 
@@ -59,7 +55,7 @@ internal class Capture(
         try {
             releaseRoute()
         } finally {
-            model.close()
+            engine.close()
         }
     }
 
@@ -167,23 +163,21 @@ internal class Capture(
         fun valid() = !cancelled() && SystemClock.elapsedRealtime() < deadline &&
             (input != Input.HEADSET || hasHeadsetRoute())
         if (!valid()) return null
-        val recognizer = Recognizer(model, RATE.toFloat())
-        try {
-            return withMic(input) { mic ->
+        return engine.openStream().use { stream ->
+            withMic(input) { mic ->
                 val buffer = ShortArray(1600)
                 if (!awaitInput(mic, input, deadline, buffer)) return@withMic null
                 while (valid()) {
                     val count = mic.read(buffer, 0, buffer.size)
                     if (count <= 0 || !valid() || !matchesInput(mic, input)) return@withMic null
-                    if (recognizer.acceptWaveForm(buffer, count)) {
-                        val text = JSONObject(recognizer.result).optString("text")
-                        if (text.isNotBlank()) return@withMic text
-                    }
+                    val results = stream.acceptWhileCurrent(buffer, count) { valid() && matchesInput(mic, input) }
+                    // A confirmation must be a single answer.
+                    if (results.size > 1) return@withMic null
+                    val answer = results.singleOrNull()?.text
+                    if (!answer.isNullOrBlank()) return@withMic answer
                 }
                 null
             }
-        } finally {
-            recognizer.close()
         }
     }
 
@@ -231,30 +225,21 @@ internal class Capture(
         activated: suspend () -> Unit,
         cue: ListeningCue?,
     ): Command? {
-        val activation = if (session.waiting) WakeActivation(session.deadline) else null
-        val recognizer = Recognizer(model, RATE.toFloat())
-        try {
-            val detector = if (keywordDecoder) Recognizer(model, RATE.toFloat(), """["hola pana", "[unk]"]""") else null
-            try {
-                return withMic(input) { mic ->
-                    try {
-                        readCommand(mic, recognizer, detector, session, input, switchOnGreeting, activated, cue, activation)
-                    } finally {
-                        activation?.close()
-                    }
+        return engine.openStream(withWakeDetection = keywordDecoder).use { stream ->
+            withMic(input) { mic ->
+                val activation = if (session.waiting) WakeActivation(session.deadline) else null
+                try {
+                    readCommand(mic, stream, session, input, switchOnGreeting, activated, cue, activation)
+                } finally {
+                    activation?.close()
                 }
-            } finally {
-                detector?.close()
             }
-        } finally {
-            recognizer.close()
         }
     }
 
     private suspend fun readCommand(
         mic: AudioRecord,
-        recognizer: Recognizer,
-        detector: Recognizer?,
+        stream: RecognitionStream,
         session: VoiceSession,
         input: Input,
         switchOnGreeting: Boolean,
@@ -285,40 +270,42 @@ internal class Capture(
             else -> route + "Di tu orden"
         }
         status(message, session.deadline, cue, activation)
+        fun activateOnRequest() = activation?.consume() == true &&
+            session.activate(SystemClock.elapsedRealtime(), explicit = true)
         while (!cancelled() && SystemClock.elapsedRealtime() < session.deadline) {
             val count = mic.read(buffer, 0, buffer.size)
             if (cancelled()) return null
             if (count <= 0 || !matchesInput(mic, input)) throw AudioRouteUnavailable(routeError)
             // Reopen the recorder and recognizer to discard all pre-activation audio.
-            if (activation?.consume() == true && session.activate(SystemClock.elapsedRealtime(), explicit = true)) {
-                return null
+            if (activateOnRequest()) return null
+            val results = stream.acceptWhileCurrent(buffer, count, awaitingWake = session.waiting) {
+                !cancelled() && SystemClock.elapsedRealtime() < session.deadline
             }
-            val waiting = session.waiting
-            if (waiting) detector?.acceptWaveForm(buffer, count)
-            if (!recognizer.acceptWaveForm(buffer, count)) continue
-            val text = JSONObject(recognizer.result).optString("text")
-            if (transcript != null && text.isNotBlank()) {
-                transcript.invoke(text)
-                return null
-            }
-            // Use the same audio boundary for both decoders.
-            val keyword = if (waiting && detector != null) {
-                JSONObject(detector.finalResult).optString("text")
-            } else ""
-            val command = session.accept(text, keyword, SystemClock.elapsedRealtime())
-            if (command != null) {
-                if (waiting) {
+            for (result in results) {
+                if (cancelled() || SystemClock.elapsedRealtime() >= session.deadline) break
+                if (!matchesInput(mic, input)) throw AudioRouteUnavailable(routeError)
+                if (activateOnRequest()) return null
+                val waiting = session.waiting
+                val text = result.text
+                if (transcript != null && text.isNotBlank()) {
+                    transcript.invoke(text)
+                    return null
+                }
+                val command = session.accept(text, result.wakeMatched, SystemClock.elapsedRealtime())
+                if (command != null) {
+                    if (waiting) {
+                        activation?.close()
+                        activated()
+                        if (command != Command.INVALID) status("Orden detectada", 0, ListeningCue.ACTIVATED, null)
+                    }
+                    return command
+                }
+                if (waiting && !session.waiting) {
                     activation?.close()
                     activated()
-                    if (command != Command.INVALID) status("Orden detectada", 0, ListeningCue.ACTIVATED, null)
+                    if (switchOnGreeting) return null
+                    status(order, session.deadline, ListeningCue.ACTIVATED, null)
                 }
-                return command
-            }
-            if (waiting && !session.waiting) {
-                activation?.close()
-                activated()
-                if (switchOnGreeting) return null
-                status(order, session.deadline, ListeningCue.ACTIVATED, null)
             }
         }
         return if (session.waiting) null else Command.INVALID

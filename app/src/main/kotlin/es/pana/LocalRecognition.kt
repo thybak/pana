@@ -22,8 +22,13 @@ class LocalRecognition : RecognitionService() {
             try {
                 var result: String? = null
                 withContext(Sessions.dispatcher) {
-                    Capture(this@LocalRecognition, { !isActive }, { _, _, _, _ -> listener.readyForSpeech(Bundle()) },
-                        { result = it }).use {
+                    Capture(
+                        this@LocalRecognition,
+                        openEngine = { createSpeechEngine(this@LocalRecognition) },
+                        cancelled = { !isActive },
+                        status = { _, _, _, _ -> listener.readyForSpeech(Bundle()) },
+                        transcript = { result = it },
+                    ).use {
                         it.listen(null, ListeningSession(false, false, 0, SystemClock.elapsedRealtime()))
                     }
                 }
@@ -35,6 +40,8 @@ class LocalRecognition : RecognitionService() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
+                runCatching { listener.error(SpeechRecognizer.ERROR_AUDIO) }
+            } catch (_: LinkageError) {
                 runCatching { listener.error(SpeechRecognizer.ERROR_AUDIO) }
             } finally {
                 Sessions.audio.release(lease)

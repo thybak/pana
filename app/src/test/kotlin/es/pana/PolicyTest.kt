@@ -124,9 +124,9 @@ class PolicyTest {
         assertFalse(session.useKeywordDecoder)
         repeat(3) {
             val turn = session.turn()
-            assertNull(turn.accept("abre música", "", 101))
-            assertNull(turn.accept("hola pana", "", 102))
-            assertEquals(Command.parse("abre música"), turn.accept("abre música", "", 103))
+            assertNull(turn.accept("abre música", false, 101))
+            assertNull(turn.accept("hola pana", false, 102))
+            assertEquals(Command.parse("abre música"), turn.accept("abre música", false, 103))
             assertTrue(session.anotherTurn(104))
         }
     }

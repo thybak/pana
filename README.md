@@ -152,6 +152,57 @@ bash pana.sh check
 
 El código y los resultados se comparten con el anfitrión. Las herramientas, las preferencias de Android y la caché de Gradle persisten en `~/.local/share/pana-android/`. El ZIP de Vosk queda en la raíz del proyecto. Si Gradle busca otro SDK, comprueba si `local.properties` contiene una ruta `sdk.dir` ajena al contenedor. Para parar el entorno usa `distrobox stop pana-android`. Para recrearlo, detenlo, ejecuta `distrobox rm pana-android` y repite `bash pana.sh check`. Esto conserva el directorio compartido y la clave de depuración.
 
+### Compilar con TinyASR experimental
+
+Vosk sigue siendo el motor predeterminado. Para probar Telegram TinyASR en español y sin red, añade la propiedad de Gradle:
+
+```bash
+bash pana.sh test -PpanaSpeechEngine=tinyasr
+bash pana.sh check -PpanaSpeechEngine=tinyasr
+bash pana.sh build -PpanaSpeechEngine=tinyasr -PpanaTestInstall
+```
+
+El APK experimental se guarda en `app/build/tinyasr/outputs/apk/debug/app-debug.apk`. Cada APK incluye únicamente las bibliotecas y los modelos de su motor. TinyASR usa reconocimiento libre para detectar «Hola Pana». Gradle prepara Rust 1.95.0 y NDK 28.2.13676358 para Linux x86_64, verifica los SHA-256 de las fuentes y los modelos fijados, y compila para ARM64 y x86_64. Si reutilizas un contenedor anterior que no tiene `patch`, instálalo dentro de `pana-android` con `sudo apt-get install patch`. El modelo `en-es-it-pt` y Silero VAD vienen en el APK y se extraen al primer uso. Consulta los [avisos de TinyASR](app/src/tinyasr/assets/licenses/TinyASR.txt).
+
+### Comparar los motores en Android
+
+Compila el APK aislado y su APK de instrumentación. Ambas compilaciones de prueba comparten el identificador `es.pana.local.validation`: instala y mide una pareja cada vez y anota qué motor está activo.
+
+```bash
+bash pana.sh gradle -PpanaTestInstall :app:assembleDebug :app:assembleDebugAndroidTest
+bash pana.sh gradle -PpanaTestInstall -PpanaSpeechEngine=tinyasr :app:assembleDebug :app:assembleDebugAndroidTest
+```
+
+Los APK de instrumentación están bajo `outputs/apk/androidTest/debug/` dentro de `app/build/` o `app/build/tinyasr/`, respectivamente. Tras instalar la pareja aislada, usa un corpus privado en `work/replay/`. Incluye los mismos PCM para ambos motores: mono a 16 kHz, PCM16 little-endian, con silencio al final. Por ejemplo, `ffmpeg -i grabacion.wav -ac 1 -ar 16000 -f s16le work/replay/alarma.pcm`. El manifiesto `work/replay/corpus.json` puede tener esta forma:
+
+```json
+{
+  "contacts": {"Ana García": "ana"},
+  "cases": [
+    {"pcm": "alarma.pcm", "mode": "direct", "expected": "ALARM:510:-", "speechEndMs": 2400},
+    {"pcm": "llamada.pcm", "mode": "wake", "expected": "CALL:telefono:ana"},
+    {"pcm": "hola-ana.pcm", "mode": "negative", "expected": "none"},
+    {"pcm": "fondo.pcm", "mode": "ambient", "expected": "none"},
+    {"pcm": "no.pcm", "mode": "confirm", "expected": "reject"}
+  ]
+}
+```
+
+El ejemplo de alarma espera las 08:30 sin alternativa (graba «a las ocho y media de la mañana»). Para una hora ambigua, el último campo es el minuto de la segunda opción, por ejemplo `ALARM:510:1230`. También puedes usar `wake` como resultado esperado de un saludo solo, `TIMER:900` para 15 minutos o `accept` para «Sí, llama». Usa destinos ficticios. Incluye «hola para», «hola Ana», pausas, negaciones, respuestas ambiguas y habla de fondo, y conserva `speechEndMs` solo cuando lo hayas anotado en el audio.
+
+```bash
+bash pana.sh adb shell 'run-as es.pana.local.validation mkdir -p files/pana-replay'
+for file in work/replay/corpus.json work/replay/*.pcm; do
+  bash pana.sh adb shell -T "run-as es.pana.local.validation sh -c 'cat > files/pana-replay/${file##*/}'" < "$file"
+done
+bash pana.sh adb shell am instrument -w es.pana.local.validation.test/es.pana.RecognitionReplayRunner
+bash pana.sh adb shell am instrument -w -e realtime true es.pana.local.validation.test/es.pana.RecognitionReplayRunner
+```
+
+Para comparar Vosk con un solo reconocedor durante la espera, añade `-e lowPower true` antes del nombre del paquete de instrumentación. Solo afecta a esa ejecución y no cambia las preferencias. TinyASR ya usa un único reconocedor.
+
+El resultado indica aciertos por caso, activaciones, confirmaciones indebidas, tiempo de carga y RAM (PSS). En tiempo real calcula latencia desde el final del habla anotado hasta la entrega; la reproducción acelerada sirve para evaluar aciertos. La instrumentación simula la interpretación y búsqueda de contacto y no ejecuta acciones, abre el micrófono ni imprime transcripciones. Mide batería por separado con escucha repetida, pantalla apagada y sesiones de la misma duración y condiciones. El audio en `work/` queda fuera de Git.
+
 ### Instalación aislada de pruebas
 
 **Pana (pruebas)** (`es.pana.local.validation`) tiene sus propios datos y puede convivir con la versión oficial (`es.pana.local`). Para compilarla, ejecutar las pruebas y guardar una copia verificada del APK, usa Python 3.11 o posterior desde la raíz del proyecto:

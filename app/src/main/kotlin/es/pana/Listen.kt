@@ -94,7 +94,7 @@ class Listen : Service() {
         }
         try {
             withContext(Sessions.dispatcher) {
-                Capture(this@Listen, { !isActive }, ::listening).use { capture ->
+                Capture(this@Listen, { createSpeechEngine(this@Listen) }, { !isActive }, ::listening).use { capture ->
                     val session = ListeningSession(wake, options.repeat, options.minutes, SystemClock.elapsedRealtime(), options.lowPower)
                     val headsetAvailable = !wake && options.microphone == MicrophonePolicy.HYBRID &&
                         capture.awaitHeadsetAvailability(session.end)

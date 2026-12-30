@@ -6,19 +6,19 @@ import org.junit.Test
 
 class VoiceCallTest {
     @Test fun confirmationRequiresAnExactTimelyAnswerAndIsConsumedOnce() {
-        for (text in listOf("Sí, llama", "Confirmo", "Sí llamar")) {
+        for (text in listOf("Sí", "si", "Sí, llama", "Confirmo", "Sí llamar")) {
             val confirmation = CallConfirmation(1_000, Long.MAX_VALUE)
             assertEquals(9_000L, confirmation.deadline)
             assertTrue(confirmation.accept(text, 8_999))
             assertFalse(confirmation.accept(text, 8_999))
         }
-        for (text in listOf(null, "sí", "no", "cancela", "no llames", "no, sí llama", "llama a otra persona")) {
+        for (text in listOf(null, "no", "cancela", "no llames", "no, sí llama", "llama a otra persona")) {
             val confirmation = CallConfirmation(1_000, 3_000)
             assertEquals(3_000L, confirmation.deadline)
             assertFalse(confirmation.accept(text, 2_999))
             assertFalse(confirmation.accept("sí llama", 2_999))
         }
-        assertFalse(CallConfirmation(1_000, 3_000).accept("sí llama", 3_000))
+        assertFalse(CallConfirmation(1_000, 3_000).accept("sí", 3_000))
     }
 
     @Test fun specialNumbersAreNotEligibleForDirectCalls() {
@@ -47,7 +47,7 @@ class VoiceCallTest {
         speak: Boolean = true,
         sent: Boolean = true,
         prepare: Turn.() -> Boolean = { true },
-        reply: Turn.() -> String? = { "confirmo" },
+        reply: Turn.() -> String? = { "sí" },
         beforeRequest: Turn.() -> Unit = {},
     ): TurnOutcome = VoiceCallCoordinator(
         resolve = { if (reads++ == 0) initial else confirmed },
@@ -55,6 +55,7 @@ class VoiceCallTest {
         availableFor = { true },
         audioReady = { route },
         ask = {
+            assertEquals("¿Llamo a Ana?", it)
             events += "pregunta"
             speak
         },
@@ -121,10 +122,13 @@ class VoiceCallTest {
         assertFalse(late.callSubmitted)
         assertTrue(ana.number !in expired.events)
 
-        val cancelled = Turn()
-        val declined = cancelled.call(listOf(ana), reply = { "cancela" }, beforeRequest = { events += "observa" })
-        assertFalse(declined.endSession)
-        assertEquals(listOf("pregunta", "escucha"), cancelled.events)
+        for (answer in listOf("no", "cancela")) {
+            val cancelled = Turn()
+            val declined = cancelled.call(listOf(ana), reply = { answer }, beforeRequest = { events += "observa" })
+            assertFalse(declined.endSession)
+            assertFalse(declined.callSubmitted)
+            assertEquals(listOf("pregunta", "escucha"), cancelled.events)
+        }
     }
 
     @Test fun fallsBackBeforeAskingWhenAgendaIsMissingOrAmbiguous() = runBlocking {

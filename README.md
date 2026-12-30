@@ -31,7 +31,7 @@ La compatibilidad con el móvil bloqueado, con la pantalla apagada y con el micr
 
 En **Ajustes → Alarmas y temporizadores**, activa **Crear en segundo plano** para que Pana envíe directamente los temporizadores y las alarmas con una hora clara. Para hacerlo sin desbloquear, activa también **Permitir también con la pantalla bloqueada**. Las dos opciones vienen desactivadas. El envío directo requiere que Android haya conectado a esta instalación de Pana como asistente y que Reloj acepte órdenes por voz. Al actualizar, se conservan las autorizaciones si ya habías elegido el envío por voz a Reloj.
 
-- **Si hay dos horas posibles**, como al decir «a las siete», Pana te pregunta por voz aunque uses el modo de tonos. Di «la primera», «la segunda» o «cancela». Si no se aclara la hora por voz, puedes elegirla desde la notificación.
+- **Si hay dos horas posibles**, como al decir «avísame a las siete», Pana te pregunta por voz aunque uses el modo de tonos. Di «la primera» o «la segunda» para elegir, o «no» (también «cancela») para descartar la alarma. Si no se aclara la hora por voz, puedes elegirla desde la notificación.
 - **Si el envío directo está desactivado o no está disponible**, Pana indica el motivo. Si Android no ha conectado con Pana, detén la escucha y vuelve a elegir esa misma instalación en **Elegir asistente de Android**. Si ya figura seleccionada, elige **Ninguno** y después vuelve a elegir Pana. Para revisar la orden a mano, desbloquea y toca la notificación en 60 segundos. Si la hora ya es clara, tocar el aviso envía la solicitud. Para descartarla, pulsa **Detener** o deja que caduque.
 - Cualquier voz que llegue al micrófono durante la escucha podría crear avisos. Desactivar el envío en segundo plano también desactiva la autorización con bloqueo.
 
@@ -92,29 +92,31 @@ Para comprobar la entrada en **Híbrido**, inicia una orden directa desde cada c
 
 1. En **Ajustes → Llamadas y contactos**, activa **Permitir llamadas con confirmación por voz en segundo plano** y concede el permiso para llamar. Si también quieres llamar con el móvil bloqueado o la pantalla apagada, activa **Permitir llamadas también con el móvil bloqueado**. Ambas opciones están desactivadas inicialmente y se aplican al iniciar una nueva sesión.
 2. Configura un alias con teléfono o concede acceso a **Agenda**. Con la escucha iniciada y Pana en segundo plano, di «Hola Pana, llama a Ana»; si invocaste el asistente para una sola orden, omite «Hola Pana».
-3. Espera a que termine la pregunta. Di «confirmo» o «cancela», sin repetir el saludo. Tienes hasta ocho segundos, limitados por el tiempo restante de la sesión. La pregunta usa una voz local aunque la lectura de respuestas esté desactivada. El silencio o una frase no reconocida cancelan la llamada.
+3. Espera a que termine la pregunta «¿Llamo a Ana?». Responde «sí» o «no», sin repetir el saludo. También puedes seguir diciendo «confirmo» o «cancela». Tienes hasta ocho segundos, limitados por el tiempo restante de la sesión. TinyASR puede tardar unos tres segundos de silencio en dar por terminada una respuesta tan corta. La pregunta usa una voz local aunque la lectura de respuestas esté desactivada. El silencio o una frase no reconocida cancelan la llamada.
 
 Si hay varios destinos o falta un permiso para llamar, se usa la revisión manual. Con Pana visible y el móvil desbloqueado sigue abriéndose el marcador. WhatsApp y Telegram conservan su propio flujo de confirmación. Android gestiona la llamada, puede mostrar un selector de SIM y no garantiza que la llamada se conecte.
 
-Por defecto, enviar la llamada termina la sesión. Para recuperar la escucha, activa **Reanudar «Hola Pana» después de las llamadas** y concede el permiso de estado del teléfono. Se aplica a las sesiones con **Volver a esperar** y a las iniciadas al conectar auriculares, cuando confirmas la llamada con el móvil bloqueado o la pantalla apagada. Pana libera el micrófono durante la llamada y vuelve a esperar el saludo si detecta que la marcación o la conversación ha terminado y queda tiempo en la sesión. También funciona al colgar mientras está marcando si Android comunica ese estado. Si cancelas el selector de SIM o el intento termina sin actividad telefónica detectable, Pana finaliza la sesión. Decir «cancela» antes del envío mantiene la espera habitual en las sesiones con repetición.
+Por defecto, enviar la llamada termina la sesión. Para recuperar la escucha, activa **Reanudar «Hola Pana» después de las llamadas** y concede el permiso de estado del teléfono. Se aplica a las sesiones con **Volver a esperar** y a las iniciadas al conectar auriculares, cuando confirmas la llamada con el móvil bloqueado o la pantalla apagada. Pana libera el micrófono durante la llamada y vuelve a esperar el saludo si detecta que la marcación o la conversación ha terminado y queda tiempo en la sesión. También funciona al colgar mientras está marcando si Android comunica ese estado. Si cancelas el selector de SIM o el intento termina sin actividad telefónica detectable, Pana finaliza la sesión. Decir «no» antes del envío mantiene la espera habitual en las sesiones con repetición.
 
 ## Pruebas por orden
 
-Para alarmas puedes decir «despiértame a las seis de la tarde», «pon una alarma para las dieciocho treinta», «a las siete menos cuarto de la mañana» o «despiértame a medianoche». Con horas ambiguas Pana ofrece las dos posibilidades en pantalla o, si está autorizado el envío en segundo plano, por voz. El formato escrito 06:00 es inequívoco.
+Di «avísame a las seis de la tarde», «despiértame a medianoche» o «pon una alarma para las dieciocho treinta» para crear una alarma. Con horas ambiguas Pana ofrece las dos posibilidades en pantalla o, si está autorizado el envío en segundo plano, por voz. El formato escrito 06:00 es inequívoco.
+
+Para un temporizador, di «avísame en cinco minutos» o «pon un temporizador de cinco minutos». Ambas formas admiten «media hora» y «un cuarto de hora».
 
 Prueba primero por texto, luego con el botón y por último con «Hola Pana». Mantén Pana visible y el teléfono desbloqueado salvo para la prueba de segundo plano.
 
 | Orden | Resultado que comprobar |
 | --- | --- |
 | Qué tiempo hace en París | Lugar y previsión. Sin localidad debe pedirla. |
-| Pon un temporizador de diez minutos | Comprueba que Reloj inicia diez minutos o pide confirmación. |
-| Pon una alarma a las siete y media | Elige 07:30 o 19:30 antes de abrir Reloj. Verifica la alarma y cancélala tras la prueba. |
+| Avísame en diez minutos | Comprueba que Reloj inicia diez minutos o pide confirmación. |
+| Avísame a las siete y media | Elige 07:30 o 19:30 antes de abrir Reloj. Verifica la alarma y cancélala tras la prueba. |
 | Abre música / abre vídeos | Se abre MetroList / NewPipe si está instalada. |
 | Llama a Ana | Concede acceso a contactos. Si hay varios números elige uno. Comprueba el número en el marcador y sal sin llamar. |
 | Llama a Ana por WhatsApp | Confirma el número internacional y comprueba el chat en la app oficial. |
 | Llama a mamá por Telegram | Configura antes el alias y usuario sin @ en Ajustes. Se abre el chat tras confirmar. |
 
-Prueba también «hola», «hola para» y una orden sin saludo durante la espera. No deberían activar el asistente. Con otra app abierta, prueba la previsión con lectura autorizada. Prueba después «temporizador de un minuto» y «alarma a las siete de la mañana», primero con otra app abierta y luego con el móvil bloqueado y las dos autorizaciones activadas: comprueba que Reloj recibe un único aviso por orden sin tocar la notificación. Repite con «alarma a las siete»: con las respuestas habladas desactivadas, prueba elegir por voz, decir «cancela» o guardar silencio. Comprueba que solo se crea un aviso si eliges una hora. Con **Crear en segundo plano** desactivado, comprueba que la orden caduca al ignorar la notificación.
+Prueba también «hola», «hola para» y una orden sin saludo durante la espera. No deberían activar el asistente. Con otra app abierta, prueba la previsión con lectura autorizada. Prueba después «avísame en un minuto» y «avísame a las siete de la mañana», primero con otra app abierta y luego con el móvil bloqueado y las dos autorizaciones activadas: comprueba que Reloj recibe un único aviso por orden sin tocar la notificación. Repite con «avísame a las siete»: con las respuestas habladas desactivadas, prueba elegir por voz, decir «no» o guardar silencio. Comprueba que solo se crea un aviso si eliges una hora y que al decir «no» tampoco se ofrece revisión manual. Con **Crear en segundo plano** desactivado, comprueba que la orden caduca al ignorar la notificación.
 
 La agenda se consulta por palabras completas del nombre visible, sin distinguir tildes. El alias local es opcional y tiene prioridad para el canal configurado. Los nombres extranjeros pueden fallar. Si Android envía la acción ASSIST a la pantalla principal en vez de invocar el servicio de asistente, se abre Pana y debes iniciar la escucha manualmente.
 
@@ -184,12 +186,13 @@ Los APK de instrumentación están bajo `outputs/apk/androidTest/debug/` dentro 
     {"pcm": "llamada.pcm", "mode": "wake", "expected": "CALL:telefono:ana"},
     {"pcm": "hola-ana.pcm", "mode": "negative", "expected": "none"},
     {"pcm": "fondo.pcm", "mode": "ambient", "expected": "none"},
+    {"pcm": "si.pcm", "mode": "confirm", "expected": "accept"},
     {"pcm": "no.pcm", "mode": "confirm", "expected": "reject"}
   ]
 }
 ```
 
-El ejemplo de alarma espera las 08:30 sin alternativa (graba «a las ocho y media de la mañana»). Para una hora ambigua, el último campo es el minuto de la segunda opción, por ejemplo `ALARM:510:1230`. También puedes usar `wake` como resultado esperado de un saludo solo, `TIMER:900` para 15 minutos o `accept` para «Sí, llama». Usa destinos ficticios. Incluye «hola para», «hola Ana», pausas, negaciones, respuestas ambiguas y habla de fondo, y conserva `speechEndMs` solo cuando lo hayas anotado en el audio.
+El ejemplo de alarma espera las 08:30 sin alternativa (graba «avísame a las ocho y media de la mañana»). Para una hora ambigua, el último campo es el minuto de la segunda opción, por ejemplo `ALARM:510:1230`. También puedes usar `wake` como resultado esperado de un saludo solo, `TIMER:900` para «avísame en quince minutos» o `accept` para «sí» y «sí, llama». Usa destinos ficticios. Incluye «hola para», «hola Ana», pausas, negaciones, respuestas ambiguas y habla de fondo, y conserva `speechEndMs` solo cuando lo hayas anotado en el audio.
 
 ```bash
 bash pana.sh adb shell 'run-as es.pana.local.validation mkdir -p files/pana-replay'

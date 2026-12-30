@@ -15,13 +15,18 @@ internal class TinyAsrEngine(context: Context) : RecognitionEngine {
         return TinyAsrStream(TinyAsrNative.open(model))
     }
 
+    override fun openBinaryReplyStream(): RecognitionStream {
+        check(model != 0L)
+        return TinyAsrStream(TinyAsrNative.open(model), binaryReply = true)
+    }
+
     override fun close() {
         TinyAsrNative.closeModel(model)
         model = 0
     }
 
-    private class TinyAsrStream(private var session: Long) : RecognitionStream {
-        private val events = TinyAsrEvents()
+    private class TinyAsrStream(private var session: Long, binaryReply: Boolean = false) : RecognitionStream {
+        private val events = TinyAsrEvents(binaryReply)
 
         override fun accept(samples: ShortArray, count: Int, awaitingWake: Boolean): List<FinalUtterance> {
             check(session != 0L)

@@ -5,6 +5,9 @@ internal const val RECOGNITION_SAMPLE_RATE = 16_000
 /** Owns the loaded model for one listening session. Close all streams before closing the engine. */
 internal interface RecognitionEngine : AutoCloseable {
     fun openStream(withWakeDetection: Boolean = false): RecognitionStream
+
+    /** A fresh stream for a spoken yes/no answer, with no wake detection. */
+    fun openBinaryReplyStream(): RecognitionStream = openStream()
 }
 
 /** Calls are serialized. Input is mono PCM16 at 16 kHz; the caller reuses the buffer. */

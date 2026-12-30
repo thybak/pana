@@ -41,8 +41,11 @@ internal data class Command(
         private val app = Regex("(?:abre|abrir) (?:metro ?list|metro lista|musica|new ?pipe|videos)")
         private val call = Regex("(?:llama|llamar) a ([a-z ]+?)(?: por (telegram|whatsapp|whats app|telefono))?")
         private val imperative = Regex("^(?:pon|crea|programa) (?:una? )?")
-        private val timer = Regex("temporizador (?:de |para )?(.+) (segundo|minuto|hora)s?")
+        private val timer = Regex("temporizador (?:de |para )?(.+)")
+        private val duration = Regex("(.+) (segundo|minuto|hora)s?")
         private val alarm = Regex("(?:alarma|despiertame) (.+)")
+        private val relativeAlert = Regex("avisame en (.+)")
+        private val absoluteAlert = Regex("avisame (al? .+)")
 
         fun clean(raw: String) = Normalizer.normalize(raw.lowercase(), Normalizer.Form.NFD)
             .replace(marks, "").replace(punctuation, "").trim { it <= ' ' }.replace(spaces, " ")
@@ -57,6 +60,22 @@ internal data class Command(
         }
 
         fun parseNumber(s: String) = if (digits.matches(s)) s.toInt() else numbers[s] ?: -1
+
+        private fun parseTimer(text: String): Command {
+            val seconds = when (text) {
+                "media hora" -> 1800
+                "un cuarto de hora" -> 900
+                else -> {
+                    val (amount, unit) = duration.matchEntire(text)?.destructured ?: return INVALID
+                    parseNumber(amount) * when (unit) {
+                        "hora" -> 3600
+                        "minuto" -> 60
+                        else -> 1
+                    }
+                }
+            }
+            return if (seconds in 1..86400) Command(Kind.TIMER, number = seconds) else INVALID
+        }
 
         fun parse(raw: String, wake: Boolean = false): Command {
             // Preserve accents in place names sent to the geocoder.
@@ -78,16 +97,10 @@ internal data class Command(
                 return Command(Kind.CALL, name, channel.ifEmpty { "telefono" }.replace(" ", ""))
             }
             val request = imperative.replaceFirst(text, "")
-            timer.matchEntire(request)?.let {
-                val (amount, unit) = it.destructured
-                val seconds = parseNumber(amount) * when (unit) {
-                    "hora" -> 3600
-                    "minuto" -> 60
-                    else -> 1
-                }
-                if (seconds in 1..86400) return Command(Kind.TIMER, number = seconds)
+            (timer.matchEntire(request) ?: relativeAlert.matchEntire(text))?.let {
+                return parseTimer(it.groupValues[1])
             }
-            alarm.matchEntire(request)?.let {
+            (alarm.matchEntire(request) ?: absoluteAlert.matchEntire(text))?.let {
                 return SpanishTimeParser.parse(it.groupValues[1])
             }
             return INVALID

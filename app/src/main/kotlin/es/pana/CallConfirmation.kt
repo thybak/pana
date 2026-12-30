@@ -12,7 +12,7 @@ internal class CallConfirmation(start: Long, sessionEnd: Long) {
         if (now >= deadline || '?' in answer || '¿' in answer || answer.endsWith("..") || answer.endsWith('…')) {
             return false
         }
-        return Command.clean(answer.replace(',', ' ')) in setOf("si llama", "confirmo", "si llamar")
+        return Command.clean(answer.replace(',', ' ')) in setOf("si", "si llama", "confirmo", "si llamar")
     }
 }
 

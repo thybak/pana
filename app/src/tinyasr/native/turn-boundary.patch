@@ -3,32 +3,76 @@
 @@ -135,2 +135,4 @@
      Eou { at: f32, p: f32 },
 +    /// Pana: the live decoder closed a turn, after committing its remaining words.
-+    TurnBoundary { complete: bool },
++    TurnBoundary { complete: bool, short_reply_score: f32 },
  }
 --- a/src/session.rs
 +++ b/src/session.rs
-@@ -592,9 +592,11 @@
+@@ -69,6 +69,8 @@
+     vst: VadState,
+     v_on: bool,
+     spoke: bool,
++    speech_start: i64,
++    reply_score: f32,
+     eou: bool,
+     turn0: i64,
+     gap: f64,
+@@ -121,6 +123,8 @@
+             vst: VadState::new(),
+             v_on: false,
+             spoke: false,
++            speech_start: 0,
++            reply_score: 0.0,
+             eou: false,
+             turn0: 0,
+             gap: 0.0,
+@@ -550,6 +554,10 @@
+         // the re-decode hears the word's end (speech before that cancels it); a "no" is asked again at 0.48 s; or
+         // after 3 s of silence anyway (without the head: 1.6 s)
+         if voiced {
++            if !self.spoke {
++                self.speech_start = self.pos - FR;
++            }
++            self.reply_score = 0.0;
+             self.spoke = true;
+             self.eou = false;
+             self.unfinished = false;
+@@ -587,14 +595,21 @@
+                         self.ev.push(Event::Eou { at: self.pos as f32 / SR as f32, p });
++                        self.reply_score = p;
+                         end = p > 0.5;
+                         self.unfinished = !end;
+                     }
+                 }
                  self.eou = false;
                  if end {
                      self.end_sentence();
-+                    self.ev.push(Event::TurnBoundary { complete: true });
++                    self.ev.push(Event::TurnBoundary { complete: true, short_reply_score: 0.0 });
                  }
              } else if q == if head { 75 } else { 40 } {
++                // Preserve the model's vote for this exact pause. Only a short speech span
++                // can be an isolated binary reply; other turns still require normal EOU.
++                let speech = self.pos - q * FR - self.speech_start;
++                let score = if head && speech <= 20 * FR { self.reply_score } else { 0.0 };
                  self.end_sentence();
-+                self.ev.push(Event::TurnBoundary { complete: false });
++                self.ev.push(Event::TurnBoundary { complete: false, short_reply_score: score });
              }
              self.quiet = q - 1;
          }
 --- a/src/ffi.rs
 +++ b/src/ffi.rs
-@@ -181,6 +181,10 @@
+@@ -181,6 +181,15 @@
                  o.push_str(",\"p\":");
                  push_fixed(&mut o, *p, 3);
                  o.push('}');
 +            }
-+            Event::TurnBoundary { complete } => {
-+                o.push_str(if *complete { "{\"type\":\"turn_boundary\",\"complete\":true}" }
-+                    else { "{\"type\":\"turn_boundary\",\"complete\":false}" });
++            Event::TurnBoundary { complete, short_reply_score } => {
++                o.push_str(if *complete { "{\"type\":\"turn_boundary\",\"complete\":true" }
++                    else { "{\"type\":\"turn_boundary\",\"complete\":false" });
++                if *short_reply_score > 0.0 {
++                    o.push_str(",\"short_reply_score\":");
++                    push_fixed(&mut o, *short_reply_score, 3);
++                }
++                o.push('}');
              }
          }
      }

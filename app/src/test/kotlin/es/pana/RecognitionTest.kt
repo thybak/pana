@@ -19,9 +19,11 @@ class RecognitionTest {
     }
 
     @Test fun punctuatedConfirmationStillRequiresAnExactCompletedAnswer() {
+        assertTrue(CallConfirmation(0, 8_000).accept("Sí.", 300))
         assertTrue(CallConfirmation(0, 8_000).accept("Sí, llama.", 300))
         assertTrue(CallConfirmation(0, 8_000).accept("Confirmo.", 300))
-        listOf("¿Confirmo?", "Confirmo...", "Confirmo…", "Creo que sí.", "No, sí.", "Sí, llama, pero no.")
+        listOf("¿Sí?", "Sí...", "Sí…", "Sí, pero no.", "¿Confirmo?", "Confirmo...", "Confirmo…",
+            "Creo que sí.", "No, sí.", "Sí, llama, pero no.")
             .forEach { assertFalse(CallConfirmation(0, 8_000).accept(it, 300)) }
         assertFalse(CallConfirmation(0, 8_000).accept("Confirmo.", 8_000))
     }

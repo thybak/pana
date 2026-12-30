@@ -99,7 +99,9 @@ class RecognitionReplayRunner : Instrumentation() {
         var wakes = 0
         var audioMs = 0L
         var latencyMs: Long? = null
-        engine.openStream(withWakeDetection = budget.useKeywordDecoder).use { stream ->
+        val stream = if (mode == "confirm") engine.openBinaryReplyStream()
+        else engine.openStream(withWakeDetection = budget.useKeywordDecoder)
+        stream.use {
             pcm.inputStream().buffered().use { input ->
                 val started = SystemClock.elapsedRealtime()
                 stream.replayPcm(input, awaitingWake = { turn.waiting }, beforeChunk = { samples ->

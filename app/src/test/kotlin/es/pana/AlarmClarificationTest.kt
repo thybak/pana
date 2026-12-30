@@ -5,7 +5,7 @@ import org.junit.Test
 
 class AlarmClarificationTest {
     @Test fun selectsOnlyAnExplicitOfferedTime() {
-        val alarm = AlarmClarification(Command.parse("alarma a las siete y media"))
+        val alarm = AlarmClarification(Command.parse("avísame a las siete y media"))
         for ((answer, minutes) in mapOf(
             "La primera" to 450,
             "la segunda" to 1170,
@@ -15,9 +15,15 @@ class AlarmClarificationTest {
         )) {
             assertEquals(Command(Command.Kind.ALARM, number = minutes), alarm.select(answer))
         }
-        for (answer in listOf("sí", "a las siete y media", "a las diecinueve", "cancela", "no, la segunda")) {
+        for (answer in listOf("sí", "a las siete y media", "a las diecinueve", "no", "cancela", "no, la segunda")) {
             assertNull(alarm.select(answer))
         }
+    }
+
+    @Test fun distinguishesExplicitCancellationFromAnUnresolvedAnswer() {
+        val alarm = AlarmClarification(Command.parse("alarma a las siete"))
+        for (answer in listOf("No.", "cancela")) assertTrue(alarm.isCancellation(answer))
+        for (answer in listOf("sí", "no, la segunda", "la primera")) assertFalse(alarm.isCancellation(answer))
     }
 
     @Test fun ordinalChoicesFollowTheSameOrderAsTheSpokenQuestionAcrossMidnight() {

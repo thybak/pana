@@ -31,7 +31,7 @@ internal class VoiceCallCoordinator(
         currentCoroutineContext().ensureActive()
         if (!allowed()) return cancelled("authorization_changed")
         if (now() >= sessionEnd) return cancelled("question_unavailable")
-        if (!ask("¿Llamo a ${contact.name}? Di confirmo o cancela.")) {
+        if (!ask("¿Llamo a ${contact.name}?")) {
             return cancelled("question_incomplete")
         }
         val confirmation = CallConfirmation(now(), sessionEnd)

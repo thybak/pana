@@ -60,7 +60,9 @@ logical boundaries within a single package.
   constrained wake evidence at the free decoder's utterance boundary. TinyASR
   uses free Spanish recognition and a live, model-confirmed boundary exposed
   by `app/src/tinyasr/native/turn-boundary.patch`. Predictions, committed words
-  alone and silence-only fallback never finalize a command.
+  alone and silence-only fallback never finalize a command. In the fresh binary
+  call reply stream, TinyASR can also deliver an exact yes/no after sustained
+  silence when its end-of-turn head supplies evidence for the same short reply.
   `Weather.kt` geocodes a place and formats Open-Meteo data in local time at
   the destination. `ContactResolver.kt` shares agenda lookup between the activity
   and voice calls. `PhoneCalls.kt` submits ordinary calls to Android Telecom.

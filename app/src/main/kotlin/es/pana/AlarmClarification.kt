@@ -3,7 +3,9 @@ package es.pana
 internal class AlarmClarification(private val command: Command) {
     val choices = listOf(command.number, checkNotNull(command.alternative)).sorted()
     val question = "¿Pongo la alarma a las ${choices[0].spokenTime()} o a las ${choices[1].spokenTime()}? " +
-        "Di la primera, la segunda o cancela."
+        "Di la primera, la segunda o no."
+
+    fun isCancellation(answer: String): Boolean = Command.clean(answer) in setOf("no", "cancela")
 
     fun select(answer: String): Command? {
         val text = Command.clean(answer)

@@ -154,7 +154,7 @@ internal class Capture(
     }
 
     // Reuse the model and the selected headset, but never reuse the command decoder or mic.
-    fun listenForConfirmation(policy: MicrophonePolicy?, deadline: Long): String? {
+    fun listenForConfirmation(policy: MicrophonePolicy?, deadline: Long, binaryReply: Boolean): String? {
         val input = when (policy) {
             MicrophonePolicy.PHONE -> Input.PHONE
             null -> Input.DEFAULT
@@ -163,7 +163,8 @@ internal class Capture(
         fun valid() = !cancelled() && SystemClock.elapsedRealtime() < deadline &&
             (input != Input.HEADSET || hasHeadsetRoute())
         if (!valid()) return null
-        return engine.openStream().use { stream ->
+        val stream = if (binaryReply) engine.openBinaryReplyStream() else engine.openStream()
+        return stream.use {
             withMic(input) { mic ->
                 val buffer = ShortArray(1600)
                 if (!awaitInput(mic, input, deadline, buffer)) return@withMic null

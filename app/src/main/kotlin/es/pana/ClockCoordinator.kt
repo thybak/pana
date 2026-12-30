@@ -29,7 +29,7 @@ internal class ClockCoordinator(
         val resolved = if (command.alternative != null) {
             val clarification = AlarmClarification(command)
             val answer = clarify(clarification)
-            if (answer != null && Command.clean(answer) == "cancela") {
+            if (answer != null && clarification.isCancellation(answer)) {
                 return TurnOutcome("Alarma cancelada.", Cue.ERROR)
             }
             answer?.let(clarification::select) ?: return if (currentConsent().allows(context.blocked())) {

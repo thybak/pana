@@ -12,6 +12,19 @@ fun main() {
     check(read("Pon un temporizador de diez minutos").number == 600)
     check(read("temporizador de una hora").number == 3600)
     check(read("temporizador de treinta y cinco segundos").number == 35)
+    for ((text, seconds) in mapOf(
+        "Avísame en treinta segundos" to 30,
+        "Avísame en un minuto" to 60,
+        "Avísame en 15 minutos." to 900,
+        "Avisame en una hora" to 3600,
+        "Avísame en 24 horas" to 86400,
+        "Avísame en media hora" to 1800,
+        "Avísame en un cuarto de hora" to 900,
+        "Pon un temporizador de media hora" to 1800,
+        "Temporizador para un cuarto de hora" to 900,
+    )) {
+        check(read(text) == Command(TIMER, number = seconds))
+    }
     check(read("alarma a las 07:30").number == 450)
     check(read("pon una alarma a las siete y media").number == 450)
     check(read("alarma a la una y cuarto").number == 75)
@@ -34,6 +47,17 @@ fun main() {
     alarm("alarma a las dieciocho treinta", 1110)
     alarm("alarma a las veintitrés cincuenta y nueve", 1439)
     alarm("hola pana despiértame a las seis y treinta y cinco", 395, 1115)
+    alarm("¡Avísame a las siete!", 420, 1140)
+    alarm("Avísame a la una", 60, 780)
+    alarm("Avísame a las siete menos cuarto de la tarde", 1125)
+    alarm("Avísame a las 18:30", 1110)
+    alarm("Avísame a medianoche", 0)
+    alarm("Avísame al mediodía", 720)
+    for (bad in listOf("Avísame", "Avísame en", "Avísame en cinco", "Avísame en cero minutos",
+        "Avísame en 25 horas", "Avísame a las 25:00", "Avísame cuando llegue", "Avísame mañana",
+        "Avísame en cinco minutos y llama a mamá", "Avísame a las siete para salir")) {
+        check(read(bad) == Command.INVALID)
+    }
     for (bad in listOf("24", "10:", "10:5", "10:media", "10:000", "18 de la tarde",
         "cero de la mañana", "dos de la noche", "once de la madrugada", "diez menos sesenta", "diez menos cero", "diez y",
         "diez y sesenta", "diez de la noche y media", "diez mañana", "diez y media y abre vídeos")) {
@@ -96,6 +120,13 @@ fun main() {
     check(VoiceSession(true, 1000).accept("hola pana abre vídeos", false, 5) == read("abre vídeos"))
     check(VoiceSession(true, 1000).accept("hola tiempo en París", true, 5) == read("tiempo en París"))
     check(VoiceSession(false, 1000).accept("abre música", false, 2) == read("abre música"))
+    val alert = "avísame a las siete"
+    val timer = "avísame en cinco minutos"
+    check(VoiceSession(false, 1000).accept(alert, false, 2) == read(alert))
+    check(VoiceSession(true, 1000).accept("Hola, Pana. $timer", false, 2) == read(timer))
+    val afterGreeting = VoiceSession(true, 1000)
+    check(afterGreeting.accept("hola pana", false, 2) == null && !afterGreeting.waiting)
+    check(afterGreeting.accept(alert, false, 3) == read(alert))
     val ana = PhoneMatch("Ana María", "+34612345678")
     check(ana.matches("ana"))
     check(ana.matches("ana maria"))

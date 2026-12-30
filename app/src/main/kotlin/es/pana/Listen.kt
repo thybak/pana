@@ -125,11 +125,11 @@ class Listen : Service() {
                             }
                         }
                     }
-                    suspend fun listenForConfirmation(deadline: Long): String? {
+                    suspend fun listenForConfirmation(deadline: Long, binaryReply: Boolean): String? {
                         update("Esperando confirmación por voz…", deadline)
                         return withContext(Sessions.dispatcher) {
                             try {
-                                capture.listenForConfirmation(microphone, deadline)
+                                capture.listenForConfirmation(microphone, deadline, binaryReply)
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (_: RuntimeException) {
@@ -154,7 +154,7 @@ class Listen : Service() {
                                 SpanishSpeech(this@Listen).speak(question) == null
                             } == true
                         },
-                        listen = ::listenForConfirmation,
+                        listen = { listenForConfirmation(it, binaryReply = true) },
                         releaseRoute = capture::releaseRoute,
                         beforeRequest = {
                             if (blocked() && canResumeAfterCall()) {
@@ -186,7 +186,7 @@ class Listen : Service() {
                             update("Aclarando la hora de la alarma…")
                             SpanishSpeech(this@Listen).speak(question) == null
                         },
-                        listen = ::listenForConfirmation,
+                        listen = { listenForConfirmation(it, binaryReply = false) },
                     )
                     val dispatcher = CommandDispatcher(this@Listen, options,
                         { present(it, options) }, ::update, capture::releaseRoute, phone, calls, clock)

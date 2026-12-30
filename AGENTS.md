@@ -28,8 +28,9 @@ directory; keep private GitHub setup notes in `work/RELEASING.md`.
 - Check `gradle/libs.versions.toml` for tool and library versions. Android Gradle
   Plugin supplies Kotlin. Keep the Compose compiler plugin aligned with it.
 - `app/build.gradle.kts` defines SDK levels (31 minimum, 36 target and compile),
-  ARM64 and x86_64 support, and recognition asset preparation. Vosk is the
-  default; `-PpanaSpeechEngine=tinyasr` selects the experimental build. The namespace is
+  ARM64 and x86_64 support, and recognition asset preparation. TinyASR is the
+  default and the release engine; `-PpanaSpeechEngine=vosk` selects the alternative
+  build under `app/build/vosk/`. The namespace is
   `es.pana` and the installed application ID is `es.pana.local`.
 - `app/src/main/AndroidManifest.xml` declares the launcher and ASSIST activity,
   system-bound voice interaction service and session service, private microphone
@@ -92,7 +93,9 @@ Run from the repository root. See README.md for Distrobox setup and device check
   Update its source list if extracting dependencies from those files.
 - `bash pana.sh check` runs tests, debug assembly and Android lint. Keep generated
   outputs and downloaded models out of source changes. Pass
-  `-PpanaSpeechEngine=tinyasr` to validate the experimental build separately.
+  `-PpanaSpeechEngine=vosk` to validate the alternative build separately.
+  CI runs `scripts/verify-tinyasr-apk.py` before uploading the Debug and unsigned
+  Release APKs.
 - `python3 -B -m unittest discover -s .agents/tests` (Python 3.11+) tests the
   release and deployment helpers without remote publication or a phone.
 - For voice changes, verify both listening modes on a device, including lock,

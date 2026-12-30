@@ -5,11 +5,11 @@ plugins {
     alias(libs.plugins.compose)
 }
 
-val speechEngine = providers.gradleProperty("panaSpeechEngine").orElse("vosk").get()
+val speechEngine = providers.gradleProperty("panaSpeechEngine").orElse("tinyasr").get()
 require(speechEngine in setOf("vosk", "tinyasr")) { "panaSpeechEngine must be vosk or tinyasr" }
 val tinyAsr = speechEngine == "tinyasr"
 // Keep generated resources and APKs separate when alternating between engines.
-if (tinyAsr) layout.buildDirectory.set(file("build/tinyasr"))
+if (!tinyAsr) layout.buildDirectory.set(file("build/vosk"))
 
 android {
     namespace = "es.pana"

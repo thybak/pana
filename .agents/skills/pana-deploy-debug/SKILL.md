@@ -27,7 +27,7 @@ points.
    python3 .agents/skills/pana-deploy-debug/scripts/deploy-debug.py build
    ```
 
-   This runs `-PpanaTestInstall` with assembly, unit tests and lint. It checks
+   This builds TinyASR with `-PpanaTestInstall`, unit tests and lint. It checks
    Gradle metadata and inspects the actual APK with `aapt2`, then reports
    its path in a separate ignored build directory and its digest. The normal
    and isolated builds share Gradle's regular debug output path: always use

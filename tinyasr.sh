@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Invoked by Gradle only for -PpanaSpeechEngine=tinyasr.
+# Invoked by Gradle for TinyASR builds.
 set -euo pipefail
 cd "$(dirname "$0")"
 sdk=$1
@@ -28,7 +28,7 @@ fetch() {
 exec 9>"$cache/lock"
 flock 9
 if [[ $(uname -sm) != 'Linux x86_64' ]]; then
-    echo 'La compilación experimental de TinyASR requiere Linux x86_64.' >&2
+    echo 'La compilación de TinyASR requiere Linux x86_64.' >&2
     exit 1
 fi
 if ! command -v patch >/dev/null; then
@@ -37,7 +37,9 @@ if ! command -v patch >/dev/null; then
 fi
 toolchain=$sdk/ndk/$ndk/toolchains/llvm/prebuilt/linux-x86_64
 if [[ ! -x $toolchain/bin/clang ]]; then
-    "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" "ndk;$ndk"
+    sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+    if [[ ! -x $sdkmanager ]]; then sdkmanager=$(command -v sdkmanager); fi
+    "$sdkmanager" --sdk_root="$sdk" "ndk;$ndk"
 fi
 rustup=${CARGO_HOME:-$HOME/.cargo}/bin/rustup
 if [[ ! -x $rustup ]]; then

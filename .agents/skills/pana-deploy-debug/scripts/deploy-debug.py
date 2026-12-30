@@ -44,8 +44,8 @@ def apk_info(apk):
 
 
 def build():
-    pana("gradle", "-PpanaTestInstall", ":app:assembleDebug", ":app:testDebugUnitTest",
-         ":app:lintDebug", capture=False)
+    pana("gradle", "-PpanaSpeechEngine=tinyasr", "-PpanaTestInstall",
+         ":app:assembleDebug", ":app:testDebugUnitTest", ":app:lintDebug", capture=False)
     metadata = json.loads((OUTPUT / "output-metadata.json").read_text())
     if metadata["applicationId"] != PACKAGE or metadata["variantName"] != "debug":
         raise ValueError("Gradle did not produce the isolated validation variant")

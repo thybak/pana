@@ -59,7 +59,7 @@ case "$action" in
     aapt2) "$ANDROID_HOME/build-tools/36.0.0/aapt2" "$@"; exit ;;
 esac
 # Match Gradle's last command-line property. Gradle validates the value.
-engine=${ORG_GRADLE_PROJECT_panaSpeechEngine:-vosk}
+engine=${ORG_GRADLE_PROJECT_panaSpeechEngine-tinyasr}
 for arg in "$@"; do
     case "$arg" in
         -PpanaSpeechEngine=*) engine=${arg#*=} ;;
@@ -67,8 +67,10 @@ for arg in "$@"; do
 done
 gradle_options=()
 case "$engine" in
-    vosk) bash model.sh ;;
-    tinyasr) gradle_options=(--project-cache-dir "$PWD/.gradle/tinyasr") ;;
+    vosk)
+        bash model.sh
+        gradle_options=(--project-cache-dir "$PWD/.gradle/vosk")
+        ;;
 esac
 case "$action" in
     check) gradle "${gradle_options[@]}" :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --continue --stacktrace "$@" ;;

@@ -48,8 +48,8 @@ jobs:
         with:
           gradle-version: '9.1.0'
           cache-read-only: true
-      - run: bash model.sh
-      - run: gradle :app:testDebugUnitTest :app:lintRelease :app:assembleRelease --stacktrace
+      - run: gradle -PpanaSpeechEngine=tinyasr :app:testDebugUnitTest :app:lintRelease :app:assembleRelease --stacktrace
+      - run: python3 scripts/verify-tinyasr-apk.py app/build/outputs/apk/release/app-release-unsigned.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pana-unsigned

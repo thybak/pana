@@ -1,6 +1,6 @@
 # Pana para Android
 
-Asistente de voz en español para Android 12 o superior (ARM64 y x86_64). Vosk reconoce el habla en el dispositivo. La previsión del tiempo se obtiene de Open-Meteo. Pana funciona sin Google Play Services. Comprueba los avisos en el teléfono antes de confiar en ellos.
+Asistente de voz en español para Android 12 o superior (ARM64 y x86_64). TinyASR reconoce el habla en el dispositivo sin conexión. La previsión del tiempo se obtiene de Open-Meteo. Pana funciona sin Google Play Services. Comprueba los avisos en el teléfono antes de confiar en ellos.
 
 ## Manual de usuario
 
@@ -139,7 +139,7 @@ bash pana.sh check
 1. El script crea el contenedor dedicado `pana-android` con Debian 12 y OpenJDK 17. Si ya existe, comprueba su etiqueta antes de reutilizarlo. No instala herramientas Android en Fedora.
 2. Dentro del contenedor descarga Gradle 9.1.0 y Android Command-line Tools. Comprueba el SHA-256 de Gradle y el SHA-1 del ZIP de herramientas para detectar errores de descarga.
 3. Revisa las licencias que muestre `sdkmanager`. Si las aceptas, instalará la plataforma Android 36, Build Tools 36.0.0 y Platform Tools con ADB. Si interrumpes la instalación, repite el comando.
-4. `model.sh` descarga el modelo español Vosk 0.42 de Alpha Cephei si falta y comprueba su SHA-256 contra el valor fijado en el script, también si el ZIP ya estaba en disco. Si falla, aparta el ZIP y repite la descarga. Gradle empaqueta el modelo en el APK y la aplicación lo extrae al primer uso. Consulta los [avisos de terceros](app/src/main/assets/licenses/THIRD_PARTY.txt).
+4. Gradle prepara Rust 1.95.0 y NDK 28.2.13676358 para compilar TinyASR para ARM64 y x86_64. Verifica los SHA-256 fijados de las fuentes y los modelos. El APK incluye el modelo `en-es-it-pt` y Silero VAD; Pana los extrae al primer uso. Si reutilizas un contenedor sin `patch`, instálalo dentro de `pana-android` con `sudo apt-get install patch`. Consulta los [avisos de TinyASR](app/src/tinyasr/assets/licenses/TinyASR.txt).
 5. Gradle ejecuta `:app:testDebugUnitTest`, `:app:assembleDebug` y `:app:lintDebug`. Con `--continue` intenta terminar las tareas independientes aunque alguna falle. Comprueba el resultado final de Gradle, ya que el APK puede existir aunque falle una prueba.
 
 | Comando | Resultado |
@@ -150,19 +150,20 @@ bash pana.sh check
 | `bash pana.sh gradle :app:testDebugUnitTest --rerun-tasks` | Fuerza la repetición de las pruebas. Abre `app/build/reports/tests/testDebugUnitTest/index.html` |
 | `bash pana.sh shell` | Terminal del contenedor con el SDK y Gradle configurados |
 
-El código y los resultados se comparten con el anfitrión. Las herramientas, las preferencias de Android y la caché de Gradle persisten en `~/.local/share/pana-android/`. El ZIP de Vosk queda en la raíz del proyecto. Si Gradle busca otro SDK, comprueba si `local.properties` contiene una ruta `sdk.dir` ajena al contenedor. Para parar el entorno usa `distrobox stop pana-android`. Para recrearlo, detenlo, ejecuta `distrobox rm pana-android` y repite `bash pana.sh check`. Esto conserva el directorio compartido y la clave de depuración.
+El código y los resultados se comparten con el anfitrión. Las herramientas, las preferencias de Android y la caché de Gradle persisten en `~/.local/share/pana-android/`. Si Gradle busca otro SDK, comprueba si `local.properties` contiene una ruta `sdk.dir` ajena al contenedor. Para parar el entorno usa `distrobox stop pana-android`. Para recrearlo, detenlo, ejecuta `distrobox rm pana-android` y repite `bash pana.sh check`. Esto conserva el directorio compartido y la clave de depuración.
 
-### Compilar con TinyASR experimental
+GitHub Actions compila TinyASR y comprueba los modelos y bibliotecas de ambas arquitecturas. Al crear un tag de versión, el workflow de release compila y verifica el APK de TinyASR antes de firmarlo y publicarlo.
 
-Vosk sigue siendo el motor predeterminado. Para probar Telegram TinyASR en español y sin red, añade la propiedad de Gradle:
+### Compilar con Vosk
+
+Para comparar el reconocimiento con Vosk, selecciona el motor al compilar:
 
 ```bash
-bash pana.sh test -PpanaSpeechEngine=tinyasr
-bash pana.sh check -PpanaSpeechEngine=tinyasr
-bash pana.sh build -PpanaSpeechEngine=tinyasr -PpanaTestInstall
+bash pana.sh check -PpanaSpeechEngine=vosk
+bash pana.sh build -PpanaSpeechEngine=vosk -PpanaTestInstall
 ```
 
-El APK experimental se guarda en `app/build/tinyasr/outputs/apk/debug/app-debug.apk`. Cada APK incluye únicamente las bibliotecas y los modelos de su motor. TinyASR usa reconocimiento libre para detectar «Hola Pana». Gradle prepara Rust 1.95.0 y NDK 28.2.13676358 para Linux x86_64, verifica los SHA-256 de las fuentes y los modelos fijados, y compila para ARM64 y x86_64. Si reutilizas un contenedor anterior que no tiene `patch`, instálalo dentro de `pana-android` con `sudo apt-get install patch`. El modelo `en-es-it-pt` y Silero VAD vienen en el APK y se extraen al primer uso. Consulta los [avisos de TinyASR](app/src/tinyasr/assets/licenses/TinyASR.txt).
+`model.sh` descarga el modelo español de Vosk 0.42 si falta y comprueba el SHA-256 del ZIP, que queda en la raíz del proyecto. El APK se guarda en `app/build/vosk/outputs/apk/debug/app-debug.apk`. Cada APK incluye únicamente las bibliotecas y los modelos del motor seleccionado.
 
 ### Comparar los motores en Android
 
@@ -170,10 +171,10 @@ Compila el APK aislado y su APK de instrumentación. Ambas compilaciones de prue
 
 ```bash
 bash pana.sh gradle -PpanaTestInstall :app:assembleDebug :app:assembleDebugAndroidTest
-bash pana.sh gradle -PpanaTestInstall -PpanaSpeechEngine=tinyasr :app:assembleDebug :app:assembleDebugAndroidTest
+bash pana.sh gradle -PpanaTestInstall -PpanaSpeechEngine=vosk :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 
-Los APK de instrumentación están bajo `outputs/apk/androidTest/debug/` dentro de `app/build/` o `app/build/tinyasr/`, respectivamente. Tras instalar la pareja aislada, usa un corpus privado en `work/replay/`. Incluye los mismos PCM para ambos motores: mono a 16 kHz, PCM16 little-endian, con silencio al final. Por ejemplo, `ffmpeg -i grabacion.wav -ac 1 -ar 16000 -f s16le work/replay/alarma.pcm`. El manifiesto `work/replay/corpus.json` puede tener esta forma:
+Los APK de instrumentación están bajo `outputs/apk/androidTest/debug/` dentro de `app/build/` para TinyASR o `app/build/vosk/` para Vosk. Tras instalar la pareja aislada, usa un corpus privado en `work/replay/`. Incluye los mismos PCM para ambos motores: mono a 16 kHz, PCM16 little-endian, con silencio al final. Por ejemplo, `ffmpeg -i grabacion.wav -ac 1 -ar 16000 -f s16le work/replay/alarma.pcm`. El manifiesto `work/replay/corpus.json` puede tener esta forma:
 
 ```json
 {

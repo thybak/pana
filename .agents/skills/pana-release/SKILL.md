@@ -47,11 +47,11 @@ Run commands from the repository root. Read `app/build.gradle.kts` and
    To prepare it, rerun with the same arguments and `--apply <plan>` from the
    JSON preview. Review the diff and search tracked release configuration for
    other values tied to the current version. Leave historical examples alone.
-5. Run `bash pana.sh gradle :app:testDebugUnitTest :app:lintRelease :app:assembleRelease`.
-   Inspect `app/build/outputs/apk/release/app-release-unsigned.apk` with `pana.sh
-   aapt2 dump badging`. Verify `es.pana.local`, the proposed `versionName` and
-   `versionCode`. Stop if any check fails. GitHub Actions owns signing and uses
-   its configured release environment.
+5. Run `bash pana.sh gradle -PpanaSpeechEngine=tinyasr :app:testDebugUnitTest :app:lintRelease :app:assembleRelease`.
+   Run `python3 scripts/verify-tinyasr-apk.py app/build/outputs/apk/release/app-release-unsigned.apk`
+   and inspect that APK with `pana.sh aapt2 dump badging`. Verify `es.pana.local`,
+   the proposed `versionName` and `versionCode`. Stop if any check fails.
+   GitHub Actions owns signing and uses its configured release environment.
 
 ## Preview and publish
 
